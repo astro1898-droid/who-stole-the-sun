@@ -296,7 +296,6 @@ function renderKeys() {
 
   $('keys-words').replaceChildren(...words.map(w => key(w, fresh.includes(w) && !BASICS.includes(w) ? 'new' : '')));
   $('keys-data').replaceChildren(...names.map(w => key(w)), ...columns.map(w => key(w)), ...(isFree() ? [] : stage().values.map(w => key(w, 'value'))));
-  for (const id of ['keys-words', 'keys-data']) $(id).scrollLeft = 0;
 }
 
 /* ---------- 6) التشغيل والردود ---------- */
@@ -306,7 +305,13 @@ function reply(mood, content, ...extra) {
   $('reply').hidden = false;
 }
 const line = text => el('p', {}, ...plain(text));
-const scrollToReply = () => $('reply').scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+
+/* على الموبايل: لو فيه نتيجة تتشاف، الرد بيطلع لأول الشاشة والجدول يبان تحته.
+   ولو فيه غلطة، بنتحرك أقل حاجة عشان المحرر يفضل قدام اللاعب */
+function scrollToReply(showResult = false) {
+  const phone = matchMedia('(max-width: 899px)').matches;
+  $('reply').scrollIntoView({ block: showResult && phone ? 'start' : 'nearest', behavior: 'smooth' });
+}
 
 function run() {
   const sql = $('sql').value;
@@ -329,7 +334,7 @@ function run() {
     showResult(checked.result);
     reply(checked.result ? 'think' : 'oops', [line(checked.say), ...(checked.raw ? [el('p', { className: 'raw', textContent: 'SQLite: ' + checked.raw })] : [])]);
   }
-  scrollToReply();
+  scrollToReply(checked.ok);
 }
 
 /* تشغيل من غير تصحيح: بعد ما المرحلة تتحل، وفي اللعب الحر */
@@ -344,7 +349,7 @@ function explore(sql) {
     showResult(null);
     reply('oops', [line(error.say)], ...next);
   }
-  scrollToReply();
+  scrollToReply(Boolean($('result').firstChild));
 }
 
 /* جدول النتيجة. لو اللاعب مطلوب منه يختار، كل سطر بيبقى زرار */
@@ -375,7 +380,9 @@ function showResult(result, pickColumn = -1) {
       event.currentTarget.remove();
     } }));
   }
-  $('result').replaceChildren(sheet, el('p', { className: 'count', textContent: result.more ? `أول ${MAX_ROWS} سطر بس` : result.rows.length ? rowsText(result.rows.length) : 'مفيش سطور' }));
+  const note = el('p', { className: 'count', textContent: result.more ? `أول ${MAX_ROWS} سطر بس` : result.rows.length ? rowsText(result.rows.length) : 'مفيش سطور' });
+  $('result').replaceChildren(sheet, note);
+  if (sheet.scrollWidth > sheet.clientWidth + 1) note.append('. الجدول عريض: اسحبه بالجنب عشان تشوف باقي الأعمدة');
 }
 
 function askToPick(checked) {
@@ -405,7 +412,7 @@ function solve() {
   $('clues').classList.add('new');
   document.querySelector('#result .pick')?.classList.remove('pick');
   showSolved();
-  scrollToReply();
+  scrollToReply(true);
 }
 
 function nextButton() {

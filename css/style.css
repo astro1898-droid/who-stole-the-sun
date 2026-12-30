@@ -217,9 +217,10 @@ main { display: grid; gap: 0; max-width: 1240px; margin: auto; }
 .editor:focus-within .cursor::after { display: none; }
 @keyframes blink { 50% { opacity: 0; } }
 
-.keys { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; margin-inline: -16px; padding: 0 16px 2px; }
-.keys::-webkit-scrollbar { display: none; }
-.keys button { flex: none; min-height: 44px; min-width: 44px; padding: 4px 11px; font-size: 14.5px; background: var(--panel); border-color: var(--line); }
+/* زي الكيبورد: الزراير بتكمّل على سطر جديد وبتملاه، عشان كلها تبان من غير سحب */
+.keys { display: flex; flex-wrap: wrap; gap: 6px; }
+.keys::after { content: ""; flex: 99 0 0; }      /* بياخد الفاضي في آخر سطر، فالزراير ماتتمطّش */
+.keys button { flex: 1 0 auto; min-height: 42px; min-width: 42px; padding: 3px 9px; font-size: 14px; background: var(--panel); border-color: var(--line); }
 .keys .new { border-color: var(--sun); }
 .keys .value { color: var(--aqua); }
 .desk .buttons .go { flex: 1; font-size: 18px; }
@@ -228,15 +229,14 @@ main { display: grid; gap: 0; max-width: 1240px; margin: auto; }
 
 @media (min-width: 900px) {
   .desk { padding: 0 0 48px; }
-  .keys { flex-wrap: wrap; margin: 0; padding: 0; overflow: visible; }
-  .keys button { min-height: 38px; }
+  .keys button { flex: none; min-height: 38px; padding-inline: 12px; font-size: 15px; }
   .editor pre, .editor textarea { font-size: 18px; min-height: 140px; }
   .sample { font-size: 15px; }
   .desk .buttons .go { flex: 0 1 220px; }
 }
 
 /* ---------- 7) الرد والنتيجة ---------- */
-.reply { background: var(--panel); border-radius: 10px; padding: 14px 16px; display: grid; gap: 12px; }
+.reply { scroll-margin: 12px; background: var(--panel); border-radius: 10px; padding: 14px 16px; display: grid; gap: 12px; }
 .reply .says { align-items: center; }
 .reply .says > div { display: grid; gap: 6px; }
 .reply strong { font-weight: 700; }
