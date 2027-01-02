@@ -31,7 +31,6 @@ const TEXT = {
   drills: ['تحديات سريعة', 'Quick challenges'],
   again: ['ابدأ من الأول', 'Start over'],
   sure: ['متأكد؟ تقدمك هنا هيتمسح', 'Sure? Your progress here will be erased'],
-  fiction: ['القصص والأسامي من الخيال.', 'The stories and names are fictional.'],
   loading: ['بنجهّز قاعدة البيانات…', 'Getting the database ready…'],
   loadFailed: ['قاعدة البيانات ماحمّلتش. جرّب تاني', 'The database did not load. Try again'],
 
