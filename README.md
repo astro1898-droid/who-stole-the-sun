@@ -40,12 +40,15 @@ SQLite نفسها متحوّلة لـ WebAssembly وبتشتغل جوه المت
 | `css/scenes.css` | ألوان كل قضية قبل الحل وبعده، والحركة |
 | `css/style.css` | شكل الصفحة |
 | `tests/` | أكتر من 3600 فحص، منهم 300 غلطة شائعة متجرّبة |
+| `en/index.html` | الصفحة الإنجليزي. متولّدة من `index.html`، فماتعدّلش فيها بإيدك |
+| `robots.txt` و `sitemap.xml` | بيعرّفوا جوجل إن فيه صفحتين: عربي وإنجليزي |
 
 ## بعد أي تعديل
 
-اتأكد إن كل حاجة سليمة (محتاج Node):
+الاتنين دول محتاجين Node. الأول بيجدد الصفحة الإنجليزي لو غيّرت في `index.html`، والتاني بيتأكد إن كل حاجة سليمة:
 
 ```
+node tools/build-en.js
 node tests/check-cases.js
 ```
 
@@ -68,6 +71,6 @@ An SQL detective game in English and Egyptian Arabic. **[Play it in English](htt
 
 Four cases in Cairo, 2190, from your first `SELECT` to window functions, recursion and transactions. Each level has 8 stages and 8 quick challenges. Players write real queries against SQLite running in the browser (WebAssembly). In the expert level the city is drawn from a table, so an `UPDATE` without `WHERE` flattens every building on screen.
 
-Vanilla JavaScript, with no framework, no backend and no build step. Answers are checked by comparing result sets, so any correct query passes, and mistakes get a plain-language explanation. `node tests/check-cases.js` runs more than 3,600 checks over the cases, the answers and both languages.
+Vanilla JavaScript, with no framework, no backend and nothing to build before you play. (`en/index.html` is made from `index.html` by `node tools/build-en.js`.) Answers are checked by comparing result sets, so any correct query passes, and mistakes get a plain-language explanation. `node tests/check-cases.js` runs more than 3,600 checks over the cases, the answers and both languages.
 
 Uses [sql.js](https://github.com/sql-js/sql.js) (MIT, license in `vendor/`) and the Changa, IBM Plex Sans Arabic and IBM Plex Mono fonts from Google Fonts.

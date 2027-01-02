@@ -19,7 +19,7 @@ const hintsText = n => count(n, 'تلميح واحد', 'تلميحين', 'تلم
 
 /* كلام الواجهة. في index.html أي عنصر عليه data-t="start" بياخد الكلام اللي اسمه start */
 const TEXT = {
-  siteTitle: ['مين سرق الشمس؟ | لعبة محقق بالـ SQL', 'Who stole the sun? | An SQL detective game'],
+  siteTitle: ['مين سرق الشمس؟ | لعبة لتعلم SQL بالعربي', 'Who stole the sun? | A detective game that teaches SQL'],
   otherLanguage: ['English', 'عربي'],
 
   /* شاشة القضايا */

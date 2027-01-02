@@ -1,13 +1,20 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" dir="ltr" data-case="sun">
 <head>
-  <!-- The English share link: a page with English preview text that opens the game in English -->
+  <!-- Made from index.html by tools/build-en.js. Edit that file, not this one -->
   <meta charset="utf-8">
-  <title>Who stole the sun? | An SQL detective game</title>
-  <meta name="description" content="Four cases in Cairo, 2190, from your first SELECT to CTEs, window functions and transactions. Every clue takes a real SQL query.">
+  <title>Who stole the sun? | A detective game that teaches SQL</title>
+  <meta name="description" content="Learn SQL by playing detective: four cases in Cairo, 2190, from your first SELECT to window functions. Free, in your browser, with nothing to install and no sign-up.">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#1c0a18">
+
+  <link rel="canonical" href="https://who-stole-the-sun.vercel.app/en">
+  <link rel="alternate" hreflang="ar" href="https://who-stole-the-sun.vercel.app/">
+  <link rel="alternate" hreflang="en" href="https://who-stole-the-sun.vercel.app/en">
+  <link rel="alternate" hreflang="x-default" href="https://who-stole-the-sun.vercel.app/en">
 
   <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Who stole the sun?">
   <meta property="og:locale" content="en_US">
   <meta property="og:url" content="https://who-stole-the-sun.vercel.app/en">
   <meta property="og:title" content="Who stole the sun?">
@@ -18,7 +25,113 @@
   <meta property="og:image:alt" content="Four cases: a tower with no sun, a clock with a missing slice, a low Nile, and a tower drawn in chalk">
   <meta name="twitter:card" content="summary_large_image">
 
-  <script>location.replace('../?lang=en')</script>
+  <link rel="icon" href="../icons/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="../icons/icon-192.png">
+  <link rel="manifest" href="../manifest.json">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Changa:wght@700;800&family=IBM+Plex+Mono:wght@500&family=IBM+Plex+Sans+Arabic:wght@400;500;700&display=swap">
+  <link rel="stylesheet" href="../css/scenes.css">
+  <link rel="stylesheet" href="../css/style.css">
 </head>
-<body><a href="../?lang=en">Play “Who stole the sun?” in English</a></body>
+<body>
+
+  <section class="poster" id="intro">
+    <div class="copy">
+      <div class="top">
+        <div class="levels" id="levels" role="group" data-label="levels"></div>
+        <a class="language" href="../" hreflang="ar" lang="ar" data-t="otherLanguage">عربي</a>
+      </div>
+      <h1 id="case-title">Who stole the sun?</h1>
+      <div class="story" id="case-intro">
+        <p>Cairo, 2190. The city lives under a dome, and a small artificial sun on the tower gives it light and power. Tonight at 3 a.m. the sun vanished. Without it, morning will not come.</p>
+        <p>No cameras, no fingerprints. Just a database, and you are the detective who can question it.</p>
+      </div>
+      <p class="teaches" id="teaches"><span data-t="teaches">You will learn</span> <bdi dir="ltr" class="en">SELECT</bdi> <bdi dir="ltr" class="en">WHERE</bdi> <bdi dir="ltr" class="en">AND</bdi> <bdi dir="ltr" class="en">ORDER BY</bdi> <bdi dir="ltr" class="en">COUNT</bdi> <bdi dir="ltr" class="en">GROUP BY</bdi> <bdi dir="ltr" class="en">JOIN</bdi></p>
+      <div class="buttons">
+        <button class="go" id="start" data-t="start">Start the case</button>
+        <button id="drills" data-t="drills">Quick challenges</button>
+        <button id="again" hidden></button>
+      </div>
+    </div>
+    <div class="scene" id="scene-intro"></div>
+  </section>
+
+  <main id="play" hidden>
+
+    <section class="brief" data-label="caseFile">
+      <div class="strip">
+        <div class="scene" id="scene-play"></div>
+        <div class="corner">
+          <button class="language" data-t="otherLanguage">عربي</button>
+          <button id="home" data-t="home">Cases</button>
+        </div>
+        <p id="news" role="status"></p>
+      </div>
+
+      <header>
+        <h2 id="title"></h2>
+        <div id="progress" class="progress" role="img"></div>
+      </header>
+
+      <div class="tabs" role="tablist">
+        <button role="tab" id="tab-mission" aria-controls="mission" data-t="mission">Mission</button>
+        <button role="tab" id="tab-tables" aria-controls="tables" data-t="tables">Tables</button>
+        <button role="tab" id="tab-notes" aria-controls="notes"><span data-t="notes">Notebook</span> <b id="clues">0</b></button>
+      </div>
+      <div class="panel" role="tabpanel" id="mission" aria-labelledby="tab-mission"></div>
+      <div class="panel" role="tabpanel" id="tables" aria-labelledby="tab-tables" hidden></div>
+      <div class="panel" role="tabpanel" id="notes" aria-labelledby="tab-notes" hidden></div>
+    </section>
+
+    <section class="desk" data-label="desk">
+      <p class="goal" id="goal"></p>
+
+      <div class="editor" dir="ltr">
+        <pre id="paint" aria-hidden="true"></pre>
+        <textarea id="sql" data-label="editor" spellcheck="false" autocapitalize="off" autocomplete="off" autocorrect="off"></textarea>
+      </div>
+      <div class="keys" id="keys-words" dir="ltr" role="group" data-label="sqlWords"></div>
+      <div class="keys" id="keys-data" dir="ltr" role="group" data-label="dataWords"></div>
+
+      <div class="buttons">
+        <button class="go" id="run" data-t="run">Run</button>
+        <button id="hint">Hint</button>
+        <button id="erase" data-label="erase"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5h11v14H9l-6-7zM12 9.500l5 5M17 9.500l-5 5"/></svg></button>
+      </div>
+
+      <div id="reply" class="reply" role="status" hidden></div>
+      <div id="result"></div>
+    </section>
+  </main>
+
+  <section class="poster" id="ending" hidden>
+    <div class="copy">
+      <h1 id="end-title"></h1>
+      <div class="story" id="end-text"></div>
+      <p class="rank"><b id="end-rank"></b><span id="end-stats"></span></p>
+      <div class="buttons">
+        <button class="go" id="next-case"></button>
+        <button id="end-drills" data-t="drills">Quick challenges</button>
+        <button id="share" data-t="share">Copy your result</button>
+        <button id="end-home" data-t="home">Cases</button>
+      </div>
+    </div>
+    <div class="scene" id="scene-end"></div>
+  </section>
+
+  <noscript>The game needs JavaScript. Turn it on in your browser settings and open the page again.</noscript>
+
+  <script src="../js/text.js"></script>
+  <script src="../js/cases/1-sun.js"></script>
+  <script src="../js/cases/2-hour.js"></script>
+  <script src="../js/cases/3-nile.js"></script>
+  <script src="../js/cases/4-tower.js"></script>
+  <script src="../js/engine.js"></script>
+  <script src="../js/explain.js"></script>
+  <script src="../js/state.js"></script>
+  <script src="../js/scene.js"></script>
+  <script src="../js/editor.js"></script>
+  <script src="../js/app.js"></script>
+</body>
 </html>

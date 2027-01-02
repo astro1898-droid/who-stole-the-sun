@@ -45,18 +45,25 @@ function bondok(mood, ...content) {
   return el('div', { className: 'says' }, face, el('div', {}, ...content));
 }
 
+/* كل لغة ليها عنوان: العربي / والإنجليزي /en. فاللينك اللي بيتنسخ من فوق بيفتح بنفس اللغة */
+const ROOT = new URL('..', document.currentScript.src || location.href);          // مكان اللعبة نفسها
+const pageOf = language => new URL(language === 'en' ? 'en' : '.', ROOT).href;
+
 /* بتغيّر لغة الصفحة كلها. أي عنصر عليه data-t بياخد كلامه من text.js */
 function speak(language) {
   lang = game.lang = language;
+  const other = lang === 'en' ? 'ar' : 'en';
   Object.assign(document.documentElement, { lang, dir: lang === 'en' ? 'ltr' : 'rtl' });
   document.title = t('siteTitle');
   for (const node of document.querySelectorAll('[data-t]')) node.textContent = t(node.dataset.t);
   for (const node of document.querySelectorAll('[data-label]')) node.setAttribute('aria-label', t(node.dataset.label));
+  Object.assign(document.querySelector('a.language'), { href: pageOf(other), hreflang: other, lang: other });
+  if (location.protocol.startsWith('http')) try { history.replaceState(history.state, '', pageOf(lang)); } catch { /* الصفحة جوه موقع تاني */ }
 }
-function switchLanguage() {
+function switchLanguage(event) {
+  event.preventDefault();                                  // من غير ما الصفحة تحمّل من الأول
   speak(lang === 'en' ? 'ar' : 'en');
   save();
-  try { history.replaceState(history.state, '', location.pathname + (lang === 'en' ? '?lang=en' : '')); } catch { /* الصفحة مفتوحة من ملف */ }
   if (view === 'intro') renderCover();
   if (view === 'play') openTask();
   if (view === 'ending') renderEnding();
@@ -126,7 +133,7 @@ function renderCover() {
 let engineReady = null;
 function loadEngine() {
   engineReady = new Promise((done, failed) => {
-    document.head.append(el('script', { src: 'vendor/sql-wasm-inline.js', onload: done, onerror: failed }));
+    document.head.append(el('script', { src: new URL('vendor/sql-wasm-inline.js', ROOT), onload: done, onerror: failed }));
   }).then(() => Engine.load(initSqlJs));
   engineReady.catch(() => { engineReady = null; });      // المحاولة الجاية هتحمّل من الأول
 }
@@ -487,7 +494,7 @@ function renderEnding() {
 
 async function share() {
   const { rank, stats } = score(), c = current();
-  const link = window.top === window && location.protocol.startsWith('http') ? '\n' + new URL(lang === 'en' ? 'en' : '.', location.href) : '';
+  const link = window.top === window && location.protocol.startsWith('http') ? '\n' + pageOf(lang) : '';
   const text = L(`حليت قضية «${say(c.title)}» بالـ SQL، مستوى ${say(c.level)}.\nرتبتي: ${rank}. ${stats}${link}`, `I solved “${say(c.title)}” with SQL, ${say(c.level)} level.\nMy rank: ${rank}. ${stats}${link}`);
   try { await navigator.clipboard.writeText(text); $('share').textContent = t('shared'); }
   catch { $('end-stats').textContent = text; $('share').textContent = t('copyByHand'); }
@@ -520,6 +527,7 @@ $('hint').onclick = giveHint;
 $('sql').addEventListener('keydown', event => { if (event.key === 'Enter' && (event.ctrlKey || event.metaKey)) { event.preventDefault(); run(); } });
 for (const id of ['mission', 'tables', 'notes']) $('tab-' + id).onclick = () => openTab(id);
 
-speak(new URLSearchParams(location.search).get('lang') === 'en' ? 'en' : game.lang || 'ar');
+/* الصفحة اللي اتفتحت هي اللي بتحدد: /en إنجليزي. غير كده آخر لغة اختارها، ولو أول مرة يبقى عربي */
+speak(document.documentElement.lang === 'en' || location.search.includes('lang=en') ? 'en' : game.lang || 'ar');
 show('intro');
 loadEngine();

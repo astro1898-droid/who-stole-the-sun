@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://who-stole-the-sun.vercel.app/sitemap.xml

@@ -2,13 +2,22 @@
 <html lang="ar" dir="rtl" data-case="sun">
 <head>
   <meta charset="utf-8">
-  <title>مين سرق الشمس؟ | لعبة محقق بالـ SQL</title>
-  <meta name="description" content="لعبة محقق بالعربي والإنجليزي: 4 قضايا في القاهرة سنة 2190، من أول SELECT لحد CTE و Window Functions. كل دليل بتوصله بـ SQL حقيقي.">
+  <title>مين سرق الشمس؟ | لعبة لتعلم SQL بالعربي</title>
+  <meta name="description" content="اتعلم SQL بالعربي وإنت بتلعب محقق: 4 قضايا في القاهرة سنة 2190، من أول SELECT لحد الـ window functions. مجانًا ومن المتصفح، من غير تسطيب ولا تسجيل.">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#1c0a18">
 
-  <!-- شكل اللينك لما يتبعت على واتساب أو لينكدإن. النسخة الإنجليزي في en.html. لو الدومين اتغير، غيّره هنا وهناك -->
+  <!-- لجوجل: دي الصفحة العربي، ونسختها الإنجليزي في /en، واسم الموقع.
+       لو الدومين اتغير: غيّره هنا وفي sitemap.xml و robots.txt، وبعدها شغّل node tools/build-en.js -->
+  <link rel="canonical" href="https://who-stole-the-sun.vercel.app/">
+  <link rel="alternate" hreflang="ar" href="https://who-stole-the-sun.vercel.app/">
+  <link rel="alternate" hreflang="en" href="https://who-stole-the-sun.vercel.app/en">
+  <link rel="alternate" hreflang="x-default" href="https://who-stole-the-sun.vercel.app/en">
+  <script type="application/ld+json">{ "@context": "https://schema.org", "@type": "WebSite", "name": "مين سرق الشمس؟", "alternateName": ["Who stole the sun?", "who-stole-the-sun.vercel.app"], "url": "https://who-stole-the-sun.vercel.app/" }</script>
+
+  <!-- شكل اللينك لما يتبعت على واتساب أو لينكدإن -->
   <meta property="og:type" content="website">
+  <meta property="og:site_name" content="مين سرق الشمس؟">
   <meta property="og:locale" content="ar_EG">
   <meta property="og:url" content="https://who-stole-the-sun.vercel.app/">
   <meta property="og:title" content="مين سرق الشمس؟">
@@ -36,11 +45,15 @@
     <div class="copy">
       <div class="top">
         <div class="levels" id="levels" role="group" data-label="levels"></div>
-        <button class="language" data-t="otherLanguage">English</button>
+        <a class="language" href="en" hreflang="en" lang="en" data-t="otherLanguage">English</a>
       </div>
+      <!-- الكلام ده بتاع القضية الأولى، ومكتوب هنا عشان محركات البحث تقراه. app.js بيبدّله بالقضية اللي اللاعب فيها -->
       <h1 id="case-title">مين سرق الشمس؟</h1>
-      <div class="story" id="case-intro"></div>
-      <p class="teaches" id="teaches"></p>
+      <div class="story" id="case-intro">
+        <p>القاهرة، سنة 2190. المدينة عايشة تحت قبة، ونورها وكهربتها من شمس صناعية فوق البرج. الليلة، الساعة 3 الفجر، الشمس اختفت. ومن غيرها الصبح مش هيطلع.</p>
+        <p>مفيش كاميرات ولا بصمات. فيه قاعدة بيانات، وإنت المحقق اللي هيسألها.</p>
+      </div>
+      <p class="teaches" id="teaches"><span data-t="teaches">هتتعلم</span> <bdi dir="ltr" class="en">SELECT</bdi> <bdi dir="ltr" class="en">WHERE</bdi> <bdi dir="ltr" class="en">AND</bdi> <bdi dir="ltr" class="en">ORDER BY</bdi> <bdi dir="ltr" class="en">COUNT</bdi> <bdi dir="ltr" class="en">GROUP BY</bdi> <bdi dir="ltr" class="en">JOIN</bdi></p>
       <div class="buttons">
         <button class="go" id="start" data-t="start">ابدأ التحقيق</button>
         <button id="drills" data-t="drills">تحديات سريعة</button>

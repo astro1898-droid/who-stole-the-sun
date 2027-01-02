@@ -163,6 +163,19 @@ initSqlJs({ useOldExtensionFunctions: false }).then(SQL => {
   test('a finished game stays finished', finished.finished && finished.stage === 8 && finished.tries === 9 && old.current === 'hour');
   test('a broken save starts a new game', loaded('{not json').version === 2 && loaded(null).current === 'sun' && loaded('{"version":2,"current":"gone"}').current === 'sun');
 
+  /* ---------- 8) الصفحتين اللي محركات البحث بتقراهم ---------- */
+  const page = file => fs.readFileSync(path.join(root, file), 'utf8'), arabic = page('index.html'), english = page('en/index.html');
+  const meta = (html, name) => (new RegExp(`<meta name="${name}" content="([^"]+)"`).exec(html) || [])[1] || '';
+  test('en/index.html is up to date', english === require('../tools/build-en.js')(), 'شغّل: node tools/build-en.js');
+  test('the English page has no Arabic left', !ARABIC.test(english.replaceAll(TEXT.otherLanguage[1], '')));
+  for (const [html, n] of [[arabic, 0], [english, 1]]) {
+    test('page title is the one in text.js', html.includes(`<title>${TEXT.siteTitle[n]}</title>`));
+    test('page shows the first case', [CASES[0].title, ...CASES[0].intro].every(text => html.includes(`>${text[n]}<`)) && CASES[0].teaches.every(word => html.includes(`>${word}</bdi>`)));
+    test('title and description fit in a search result', TEXT.siteTitle[n].length <= 60 && meta(html, 'description').length >= 70 && meta(html, 'description').length <= 165, meta(html, 'description').length);
+  }
+  const site = /rel="canonical" href="([^"]+)"/.exec(arabic)[1];
+  test('robots.txt and sitemap.xml use the same address', page('robots.txt').includes(`${site}sitemap.xml`) && ['', 'en'].every(name => page('sitemap.xml').includes(`<loc>${site}${name}</loc>`)) && english.includes(`rel="canonical" href="${site}en"`));
+
   console.log(`\n${passed} passed, ${failed} failed`);
   process.exit(failed ? 1 : 0);
 });
