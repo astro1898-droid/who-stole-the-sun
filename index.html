@@ -1,22 +1,22 @@
 <!DOCTYPE html>
-<html lang="ar" dir="rtl">
+<html lang="ar" dir="rtl" data-case="sun">
 <head>
   <meta charset="utf-8">
-  <title>مين سرق الشمس؟</title>
-  <meta name="description" content="لعبة محقق بالمصري: القاهرة 2190، والشمس اتسرقت. اكتب SQL حقيقي وحل القضية في 5 مراحل.">
+  <title>مين سرق الشمس؟ | لعبة محقق بالـ SQL</title>
+  <meta name="description" content="لعبة محقق بالعربي والإنجليزي: 4 قضايا في القاهرة سنة 2190، من أول SELECT لحد CTE و Window Functions. كل دليل بتوصله بـ SQL حقيقي.">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#1c0a18">
 
-  <!-- شكل اللينك لما يتبعت على واتساب أو لينكدإن. لو الدومين اتغير، غيّره هنا -->
+  <!-- شكل اللينك لما يتبعت على واتساب أو لينكدإن. النسخة الإنجليزي في en.html. لو الدومين اتغير، غيّره هنا وهناك -->
   <meta property="og:type" content="website">
   <meta property="og:locale" content="ar_EG">
   <meta property="og:url" content="https://who-stole-the-sun.vercel.app/">
   <meta property="og:title" content="مين سرق الشمس؟">
-  <meta property="og:description" content="لعبة محقق بالمصري. القاهرة 2190، والشمس اتسرقت: حل القضية بـ SQL حقيقي.">
+  <meta property="og:description" content="4 قضايا في القاهرة سنة 2190، من السهل للخبير. كل دليل بتوصله بـ SQL حقيقي.">
   <meta property="og:image" content="https://who-stole-the-sun.vercel.app/cover.png">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
-  <meta property="og:image:alt" content="القاهرة بالليل، والبرج مكان شمسه فاضي ومرسوم بالطباشير">
+  <meta property="og:image:alt" content="4 قضايا: شمس ناقصة فوق البرج، وساعة ناقصها حتة، ونيل ميّته قليلة، وبرج مرسوم بالطباشير">
   <meta name="twitter:card" content="summary_large_image">
 
   <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
@@ -25,32 +25,42 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Changa:wght@700;800&family=IBM+Plex+Mono:wght@500&family=IBM+Plex+Sans+Arabic:wght@400;500;700&display=swap">
+  <link rel="stylesheet" href="css/scenes.css">
   <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
+  <!-- data-t: العنصر ده بياخد كلامه من js/text.js حسب اللغة. و data-label نفس الفكرة لقارئ الشاشة -->
 
-  <!-- 1) الغلاف -->
+  <!-- 1) القضايا: 4 مستويات، وكل مستوى قضية -->
   <section class="poster" id="intro">
     <div class="copy">
-      <h1>مين سرق الشمس؟</h1>
-      <p>القاهرة، سنة 2190. المدينة عايشة تحت قبة، ونورها وكهربتها من شمس صناعية فوق البرج. الليلة، الساعة 3 الفجر، الشمس اختفت. ومن غيرها الصبح مش هيطلع.</p>
-      <p>مفيش كاميرات ولا بصمات. فيه قاعدة بيانات، وإنت المحقق اللي هيسألها بـ SQL.</p>
-      <div class="buttons">
-        <button class="go" id="start">ابدأ التحقيق</button>
-        <button id="again" hidden>ابدأ من الأول</button>
+      <div class="top">
+        <div class="levels" id="levels" role="group" data-label="levels"></div>
+        <button class="language" data-t="otherLanguage">English</button>
       </div>
-      <p class="small">5 مراحل، من SELECT لحد JOIN. مش لازم تكون كتبت SQL قبل كده. القصة والأسامي من الخيال.</p>
+      <h1 id="case-title">مين سرق الشمس؟</h1>
+      <div class="story" id="case-intro"></div>
+      <p class="teaches" id="teaches"></p>
+      <div class="buttons">
+        <button class="go" id="start" data-t="start">ابدأ التحقيق</button>
+        <button id="drills" data-t="drills">تحديات سريعة</button>
+        <button id="again" hidden></button>
+      </div>
+      <p class="small" data-t="fiction">القصص والأسامي من الخيال.</p>
     </div>
     <div class="scene" id="scene-intro"></div>
   </section>
 
-  <!-- 2) اللعب: على اليمين ملف القضية، وعلى الشمال مكتب المحقق -->
+  <!-- 2) اللعب: ملف القضية، وجنبه مكتب المحقق -->
   <main id="play" hidden>
 
-    <section class="brief" aria-label="ملف القضية">
+    <section class="brief" data-label="caseFile">
       <div class="strip">
         <div class="scene" id="scene-play"></div>
-        <button id="home">الغلاف</button>
+        <div class="corner">
+          <button class="language" data-t="otherLanguage">English</button>
+          <button id="home" data-t="home">القضايا</button>
+        </div>
         <p id="news" role="status"></p>
       </div>
 
@@ -60,30 +70,30 @@
       </header>
 
       <div class="tabs" role="tablist">
-        <button role="tab" id="tab-mission" aria-controls="mission">المهمة</button>
-        <button role="tab" id="tab-tables" aria-controls="tables">الجداول</button>
-        <button role="tab" id="tab-notes" aria-controls="notes">الدفتر <b id="clues">0</b></button>
+        <button role="tab" id="tab-mission" aria-controls="mission" data-t="mission">المهمة</button>
+        <button role="tab" id="tab-tables" aria-controls="tables" data-t="tables">الجداول</button>
+        <button role="tab" id="tab-notes" aria-controls="notes"><span data-t="notes">الدفتر</span> <b id="clues">0</b></button>
       </div>
       <div class="panel" role="tabpanel" id="mission" aria-labelledby="tab-mission"></div>
       <div class="panel" role="tabpanel" id="tables" aria-labelledby="tab-tables" hidden></div>
       <div class="panel" role="tabpanel" id="notes" aria-labelledby="tab-notes" hidden></div>
     </section>
 
-    <section class="desk" aria-label="مكتب المحقق">
+    <section class="desk" data-label="desk">
       <p class="goal" id="goal"></p>
 
       <!-- المحرر: pre بيرسم الألوان، و textarea شفاف فوقه للكتابة -->
       <div class="editor" dir="ltr">
         <pre id="paint" aria-hidden="true"></pre>
-        <textarea id="sql" aria-label="اكتب الـ query هنا" spellcheck="false" autocapitalize="off" autocomplete="off" autocorrect="off"></textarea>
+        <textarea id="sql" data-label="editor" spellcheck="false" autocapitalize="off" autocomplete="off" autocorrect="off"></textarea>
       </div>
-      <div class="keys" id="keys-words" dir="ltr" role="group" aria-label="كلمات SQL"></div>
-      <div class="keys" id="keys-data" dir="ltr" role="group" aria-label="الجداول والأعمدة"></div>
+      <div class="keys" id="keys-words" dir="ltr" role="group" data-label="sqlWords"></div>
+      <div class="keys" id="keys-data" dir="ltr" role="group" data-label="dataWords"></div>
 
       <div class="buttons">
-        <button class="go" id="run">شغّل</button>
+        <button class="go" id="run" data-t="run">شغّل</button>
         <button id="hint">تلميح</button>
-        <button id="erase" aria-label="امسح آخر كلمة" title="امسح آخر كلمة"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5h11v14H9l-6-7zM12 9.500l5 5M17 9.500l-5 5"/></svg></button>
+        <button id="erase" data-label="erase"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5h11v14H9l-6-7zM12 9.500l5 5M17 9.500l-5 5"/></svg></button>
       </div>
 
       <div id="reply" class="reply" role="status" hidden></div>
@@ -95,12 +105,13 @@
   <section class="poster" id="ending" hidden>
     <div class="copy">
       <h1 id="end-title"></h1>
-      <div id="end-text"></div>
+      <div class="story" id="end-text"></div>
       <p class="rank"><b id="end-rank"></b><span id="end-stats"></span></p>
       <div class="buttons">
-        <button class="go" id="free">كمّل في قاعدة البيانات</button>
-        <button id="share">انسخ نتيجتك</button>
-        <button id="replay">العب من الأول</button>
+        <button class="go" id="next-case"></button>
+        <button id="end-drills" data-t="drills">تحديات سريعة</button>
+        <button id="share" data-t="share">انسخ نتيجتك</button>
+        <button id="end-home" data-t="home">القضايا</button>
       </div>
     </div>
     <div class="scene" id="scene-end"></div>
@@ -108,10 +119,18 @@
 
   <noscript>اللعبة محتاجة JavaScript. فعّله من إعدادات المتصفح وافتح الصفحة تاني.</noscript>
 
-  <!-- vendor/sql-wasm-inline.js (قاعدة البيانات) بيحمّلها app.js في الخلفية، عشان الغلاف يظهر على طول -->
-  <script src="js/case.js"></script>
+  <!-- الترتيب مهم: الكلام، وبعده القضايا، وبعدها المحرك والواجهة.
+       قاعدة البيانات نفسها (vendor/sql-wasm-inline.js) بيحمّلها app.js في الخلفية، عشان الغلاف يظهر على طول -->
+  <script src="js/text.js"></script>
+  <script src="js/cases/1-sun.js"></script>
+  <script src="js/cases/2-hour.js"></script>
+  <script src="js/cases/3-nile.js"></script>
+  <script src="js/cases/4-tower.js"></script>
   <script src="js/engine.js"></script>
+  <script src="js/explain.js"></script>
+  <script src="js/state.js"></script>
   <script src="js/scene.js"></script>
+  <script src="js/editor.js"></script>
   <script src="js/app.js"></script>
 </body>
 </html>

@@ -1,14 +1,18 @@
 /* engine.js
-   المحرك: بيشغّل SQLite جوه المتصفح (من غير سيرفر)، وبيعمل 3 حاجات:
-     1) run    يشغّل الـ query ويرجّع النتيجة
-     2) check  يقارن نتيجة اللاعب بنتيجة الحل
-     3) explain يترجم رسالة الخطأ لشرح بالمصري */
+   المحرك: بيشغّل SQLite جوه المتصفح (من غير سيرفر)، وبيعمل حاجتين:
+     run    يشغّل الـ query ويرجّع النتيجة
+     check  يقارن نتيجة اللاعب بنتيجة الحل
+   شرح الأخطاء للاعب موجود في explain.js                                       */
 
 const KEYWORDS = ['SELECT', 'DISTINCT', 'FROM', 'WHERE', 'AND', 'OR', 'NOT', 'IN', 'LIKE', 'BETWEEN', 'IS', 'NULL',
-  'GROUP', 'BY', 'HAVING', 'ORDER', 'ASC', 'DESC', 'LIMIT', 'OFFSET', 'JOIN', 'INNER', 'LEFT', 'CROSS', 'NATURAL',
-  'ON', 'USING', 'AS', 'WITH', 'UNION', 'ALL', 'CASE', 'WHEN', 'THEN', 'ELSE', 'END', 'EXISTS'];
-const FUNCTIONS = ['COUNT', 'SUM', 'AVG', 'MIN', 'MAX', 'ROUND', 'UPPER', 'LOWER', 'LENGTH'];
-const FORBIDDEN = ['INSERT', 'UPDATE', 'DELETE', 'DROP', 'ALTER', 'CREATE', 'REPLACE', 'TRUNCATE', 'PRAGMA', 'ATTACH', 'VACUUM'];
+  'GROUP', 'BY', 'HAVING', 'ORDER', 'ASC', 'DESC', 'LIMIT', 'OFFSET', 'JOIN', 'INNER', 'LEFT', 'RIGHT', 'FULL', 'CROSS', 'NATURAL',
+  'ON', 'USING', 'AS', 'WITH', 'RECURSIVE', 'UNION', 'ALL', 'EXCEPT', 'INTERSECT', 'CASE', 'WHEN', 'THEN', 'ELSE', 'END', 'EXISTS',
+  'OVER', 'PARTITION', 'ROWS', 'PRECEDING', 'FOLLOWING', 'CURRENT', 'ROW',
+  'UPDATE', 'SET', 'DELETE', 'INSERT', 'INTO', 'VALUES', 'CREATE', 'VIEW', 'BEGIN', 'COMMIT', 'ROLLBACK', 'TRANSACTION'];
+const FUNCTIONS = ['COUNT', 'SUM', 'AVG', 'MIN', 'MAX', 'ROUND', 'UPPER', 'LOWER', 'LENGTH', 'LAG', 'LEAD', 'RANK', 'DENSE_RANK', 'ROW_NUMBER',
+  'NTILE', 'STRFTIME', 'DATE', 'JULIANDAY', 'IFNULL', 'COALESCE', 'SUBSTR'];
+const WRITES = ['INSERT', 'UPDATE', 'DELETE', 'CREATE', 'BEGIN', 'COMMIT', 'ROLLBACK', 'REPLACE'];       // مسموحة في مراحل التعديل بس
+const NEVER = ['DROP', 'ALTER', 'TRUNCATE', 'PRAGMA', 'ATTACH', 'DETACH', 'VACUUM'];                     // ممنوعة دايمًا
 const MAX_ROWS = 500;
 
 /* خطأ معاه شرح جاهز للاعب */
@@ -37,206 +41,168 @@ const TYPES = ['comment', 'string', 'number', 'word', 'space', 'foreign', 'symbo
 function tokenize(sql) {
   return [...sql.matchAll(TOKEN)].map(m => {
     const i = TYPES.findIndex((_, n) => m[n + 1] !== undefined);
-    return { type: TYPES[i], text: m[0], up: m[0].toUpperCase() };
+    return { type: TYPES[i], text: m[0], up: m[0].toUpperCase(), at: m.index };
   });
 }
+const wordsOf = sql => tokenize(sql).filter(t => t.type !== 'space' && t.type !== 'comment');
 
-/* عدد التعديلات اللي تحوّل كلمة لكلمة تانية. بنعرف بيها إن FORM قصدها FROM */
-function distance(a, b) {
-  const d = Array.from({ length: a.length + 1 }, (_, i) => [i, ...Array(b.length).fill(0)]);
-  for (let j = 1; j <= b.length; j++) d[0][j] = j;
-  for (let i = 1; i <= a.length; i++) for (let j = 1; j <= b.length; j++) {
-    d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
-    if (i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) d[i][j] = Math.min(d[i][j], d[i - 2][j - 2] + 1);
-  }
-  return d[a.length][b.length];
+/* شكل الـ query من غير نصوص ولا مسافات زيادة، عشان نسأل: فيها GROUP BY ولا لأ؟ */
+const codeOf = words => words.filter(t => t.type !== 'string').map(t => t.up).join(' ');
+
+/* '[عربي|English]' جوه الجداول بتتحول للغة اللاعب */
+const localize = sql => sql.replace(/\[([^|\]]*)\|([^\]]*)\]/g, (_, ar, en) => L(ar, en).replace(/'/g, "''"));
+
+/* recursion غلط ممكن تلف للأبد. فبنحط لها حد أقصى جوه القوسين بتوعها */
+function boundRecursion(sql) {
+  const words = wordsOf(sql);
+  if (!words.some(w => w.up === 'WITH')) return sql;
+  const cuts = [];
+  words.forEach((w, i) => {
+    if (w.up !== 'AS' || words[i + 1]?.text !== '(') return;
+    let depth = 0, union = false, limited = false;
+    for (let j = i + 1; j < words.length; j++) {
+      if (words[j].text === '(') depth++;
+      if (words[j].text === ')' && --depth === 0) { if (union && !limited) cuts.push(words[j].at); return; }
+      if (depth === 1 && words[j].up === 'UNION') union = true;
+      if (depth === 1 && words[j].up === 'LIMIT') limited = true;
+    }
+  });
+  return cuts.reverse().reduce((text, at) => text.slice(0, at) + ' LIMIT 1000 ' + text.slice(at), sql);
 }
 
-/* أقرب كلمة من القايمة، أو null لو مفيش حاجة قريبة */
-function closest(word, list) {
-  const w = word.toUpperCase();
-  let best = null, score = w.length <= 4 ? 2 : 3;
-  for (const item of list) {
-    const n = distance(w, item.toUpperCase()) + (item[0].toUpperCase() === w[0] ? 0 : 0.5);
-    if (n < score) { best = item; score = n; }
-  }
-  return best || (w.length > 2 && list.find(item => item.toUpperCase().includes(w))) || null;
-}
-
-/* 1 سطر، 2 سطرين، 5 سطور، 20 سطر */
-function count(n, one, two, few, many) {
-  return n === 1 ? one : n === 2 ? two : n >= 3 && n <= 10 ? `${n} ${few}` : `${n} ${many}`;
-}
-const rowsText = n => count(n, 'سطر واحد', 'سطرين', 'سطور', 'سطر');
+/* أرقام الكسور بتتقارن بعد التقريب لرقم عشري واحد، عشان ROUND تبقى مقبولة */
+const plainValue = v => typeof v === 'number' && !Number.isInteger(v) ? Number(v.toFixed(1)) : v;
 
 /* ---------- المحرك ---------- */
 
 const Engine = {
   SQL: null,      // مكتبة sql.js
-  db: null,       // قاعدة البيانات الحالية
-  tables: {},     // الجداول المفتوحة لحد المرحلة دي
+  db: null,       // قاعدة البيانات الحالية، قراءة بس
+  tables: {},     // الجداول المفتوحة وأعمدتها
   values: [],     // كل القيم النصية، عشان نقترح الصح لو اللاعب كتبها غلط
+  task: null,     // المرحلة أو التحدي اللي بيتصحح دلوقتي
 
   async load(initSqlJs) {
-    this.SQL = await initSqlJs();
+    this.SQL = await initSqlJs({ useOldExtensionFunctions: false });
   },
 
-  /* بتبني قاعدة البيانات من الأول، بالجداول المسموحة في المرحلة دي بس */
-  open(gameCase, stageNumber) {
+  /* بتبني قاعدة بيانات جديدة زي ما المفروض تبقى في أول المرحلة دي:
+     الجداول المسموحة، وعليها تعديلات المراحل اللي فاتت */
+  build(stageNumber, withThisStage = false) {
+    const db = new this.SQL.Database(), { tables, stages } = this.case;
+    for (const table of Object.values(tables)) if (table.stage <= stageNumber) db.exec(localize(table.sql));
+    for (const s of stages.slice(0, withThisStage ? stageNumber : stageNumber - 1)) if (s.change) db.exec(s.solution);
+    return db;
+  },
+
+  open(gameCase, stageNumber, withThisStage = false) {
+    this.case = gameCase;
+    this.stageNumber = stageNumber;
     if (this.db) this.db.close();
-    this.db = new this.SQL.Database();
-    this.all = gameCase.tables;
+    this.db = this.build(stageNumber, withThisStage);
     this.tables = {};
     this.values = [];
     for (const [name, table] of Object.entries(gameCase.tables)) {
       if (table.stage > stageNumber) continue;
-      this.db.run(table.sql);
       this.tables[name] = Object.keys(table.columns);
-    }
-    for (const [name, columns] of Object.entries(this.tables))
-      for (const column of columns)
+      for (const column of this.tables[name])
         for (const [value] of this.db.exec(`SELECT DISTINCT ${column} FROM ${name}`)[0].values)
-          if (/^[a-z_]+$/.test(value) && !this.values.includes(value)) this.values.push(value);
+          if (typeof value === 'string' && /^[a-z][a-z_0-9]*$/.test(value) && !this.values.includes(value)) this.values.push(value);
+    }
     this.db.run('PRAGMA query_only = ON');   // قراءة بس: محدش يلعب في الأدلة
   },
 
   columnNames() { return [...new Set(Object.values(this.tables).flat())]; },
 
   /* بتشغّل query واحدة، وبترجّع { columns, rows, more } */
-  run(rawSql) {
+  run(rawSql, db = this.db) {
     const sql = normalize(rawSql);
-    this.guard(sql);
+    guard(sql, false);
     let statement;
     try {
-      statement = this.db.prepare(sql);
+      statement = db.prepare(boundRecursion(sql));
       const columns = statement.getColumnNames(), rows = [];
       while (rows.length < MAX_ROWS && statement.step()) rows.push(statement.get());
       return { columns, rows, more: rows.length === MAX_ROWS };
     } catch (error) {
       const raw = String(error.message || error);
-      throw new PlayerError(this.explain(raw, sql), raw);
+      throw new PlayerError(explainError(raw, sql), raw);
     } finally {
       if (statement) statement.free();
     }
   },
 
-  /* الحاجات اللي بنوقفها قبل ما توصل لقاعدة البيانات */
-  guard(sql) {
-    const words = tokenize(sql).filter(t => t.type !== 'space' && t.type !== 'comment');
-    if (!words.length) throw new PlayerError('المحرر فاضي. اكتب الـ query الأول، وبعدين شغّلها.');
-    if (sql.includes('____')) throw new PlayerError('لسه فيه فراغ ماتملاش. حط الكلمة الناقصة مكانه وشغّل تاني.');
-    if (FORBIDDEN.includes(words[0].up)) throw new PlayerError(`${words[0].up} بتغيّر البيانات، والمحقق مايلمسش الأدلة. استخدم SELECT بس.`);
-    const end = words.findIndex(t => t.text === ';');
-    if (end >= 0 && end < words.length - 1) throw new PlayerError('فيه كلام بعد الفاصلة المنقوطة ; . شغّل query واحدة كل مرة.');
-    if (words.some(t => t.up === 'RECURSIVE')) throw new PlayerError('الـ query دي ممكن تلف للأبد. جرّب طريقة أبسط.');
-    const foreign = words.find(t => t.type === 'foreign');
-    if (foreign) throw new PlayerError(/[\u0600-\u06FF]/.test(foreign.text)
-      ? `الكيبورد عربي عند «${foreign.text}». أوامر SQL بتتكتب إنجليزي.`
-      : `فيه رمز غريب هنا: ${foreign.text}. امسحه وجرّب تاني.`);
-  },
-
-  /* ---------- شرح أخطاء الكتابة ---------- */
-  explain(raw, sql) {
-    const words = tokenize(sql).filter(t => t.type !== 'space' && t.type !== 'comment');
-    const ups = words.map(t => t.up);
-    const at = word => ups.indexOf(word);
-    const tables = Object.keys(this.tables), columns = this.columnNames();
-    const known = [...KEYWORDS, ...FUNCTIONS, ...FORBIDDEN, 'TOP', 'TABLE', 'VALUES', 'SET', 'INTO'];
-    let m;
-
-    if ((m = /no such table: (\S+)/.exec(raw))) {
-      const name = m[1].replace(/^main\./, '');
-      if (this.all[name]) return `جدول ${name} لسه مقفول. هيتفتح في المرحلة ${this.all[name].stage}.`;
-      const guess = closest(name, tables);
-      return `مفيش جدول اسمه ${name}. ` + (guess ? `تقصد ${guess}؟` : `الجداول اللي معاك: ${tables.join(' و ')}.`);
-    }
-
-    if ((m = /no such column: "?([^"\s]+)"?/.exec(raw))) {
-      const [name, table] = m[1].split('.').reverse();
-      const value = this.values.find(v => v === name.toLowerCase());
-      if (value && !table) return `${name} قيمة مش عمود. حطها بين علامتين: '${value}'`;
-      if (table && this.tables[table]) return `جدول ${table} مافيهوش عمود اسمه ${name}. أعمدته: ${this.tables[table].join(' و ')}.`;
-      if (table && !tables.includes(table)) {
-        const guess = closest(table, tables);
-        return `كتبت ${table} قبل النقطة، والجدول ده مش موجود بعد FROM أو JOIN.` + (guess ? ` تقصد ${guess}؟` : '');
-      }
-      const owner = tables.find(t => this.tables[t].includes(name.toLowerCase()));
-      if (owner) return `عمود ${name} موجود في جدول ${owner}، بس الجدول ده مش في الـ query بتاعتك.`;
-      const guess = closest(name, columns);
-      return `مفيش عمود اسمه ${name}. ` + (guess ? `تقصد ${guess}؟` : 'بص على أسماء الأعمدة في «الجداول».');
-    }
-
-    if ((m = /ambiguous column name: (\S+)/.exec(raw))) {
-      const owners = tables.filter(t => ups.includes(t.toUpperCase()) && this.tables[t].includes(m[1].toLowerCase()));
-      return `عمود ${m[1]} موجود في الجدولين، فلازم تقول من أنهي واحد. مثلًا: ${owners[0] || tables[0]}.${m[1]}`;
-    }
-
-    if (/no tables specified/.test(raw)) return 'ناقصك FROM وبعدها اسم الجدول.';
-    if (/unrecognized token: "?['"]/.test(raw)) return "فيه علامة ' مفتوحة وماتقفلتش. كل نص محتاج علامة في أوله وعلامة في آخره.";
-    if (/misuse of aggregate|misuse of window/.test(raw)) return 'COUNT وأخواتها مكانهم بعد SELECT، مش جوه WHERE.';
-    if (/HAVING clause/.test(raw)) return 'HAVING بتيجي بعد GROUP BY بس. لو عايز تصفّي سطور استخدم WHERE.';
-    if ((m = /no such function: (\S+)/.exec(raw))) {
-      const guess = closest(m[1], FUNCTIONS);
-      return `مفيش دالة اسمها ${m[1]}. ` + (guess ? `تقصد ${guess}؟` : '');
-    }
-    if (/readonly|query_only/.test(raw)) return 'المحقق مايلمسش الأدلة. استخدم SELECT بس.';
-
-    /* من هنا ورايح: أخطاء في ترتيب الجملة نفسها */
-    const inWhere = i => { const w = at('WHERE'); return w >= 0 && i > w && !ups.slice(w, i).some(u => u === 'GROUP' || u === 'ORDER' || u === 'LIMIT'); };
-
-    for (const t of words) {
-      if (t.type !== 'word' || t.text.length < 3 || known.includes(t.up)) continue;
-      if (tables.includes(t.text.toLowerCase()) || columns.includes(t.text.toLowerCase())) continue;
-      const guess = closest(t.text, [...KEYWORDS, ...FUNCTIONS].filter(k => k.length > 2 && !k.includes(t.up)));
-      if (guess) return `كلمة ${t.text} مكتوبة غلط. تقصد ${guess}؟`;
-    }
-    if (at('TOP') > 0) return 'TOP بتاعة SQL Server. هنا اكتب LIMIT والعدد في آخر الـ query.';
-    if (ups[0] !== 'SELECT' && ups[0] !== 'WITH') return 'أي query هنا بتبدأ بـ SELECT.';
-    if (at('FROM') < 0) return 'ناقصك FROM وبعدها اسم الجدول.';
-    if (words[at('FROM') - 1]?.text === ',') return 'فيه فاصلة زيادة قبل FROM. امسحها.';
-    if (at('FROM') === 1) return 'قول عايز إيه بعد SELECT: أسماء أعمدة، أو * عشان كله.';
-    for (const k of ['GROUP', 'ORDER']) if (at(k) >= 0 && ups[at(k) + 1] !== 'BY') return `${k} لازم يبقى وراها BY.`;
-    const late = Math.min(...['GROUP', 'ORDER', 'LIMIT'].map(at).filter(i => i >= 0));
-    if (at('WHERE') > late) return 'WHERE مكانها بعد FROM على طول، وقبل GROUP BY و ORDER BY.';
-    if (at('JOIN') > at('WHERE') && at('WHERE') >= 0) return 'JOIN مكانها بعد FROM، و WHERE بتيجي بعدها.';
-    if (at('ORDER') >= 0 && at('GROUP') > at('ORDER')) return 'GROUP BY بتيجي قبل ORDER BY.';
-    if (at('LIMIT') >= 0 && at('ORDER') > at('LIMIT')) return 'LIMIT بتبقى آخر حاجة، بعد ORDER BY.';
-    if (ups.some((u, i) => u === '&' && inWhere(i))) return 'الشرطين بيتربطوا بكلمة AND، مش &.';
-    if (words.some((t, i) => t.text === ',' && inWhere(i) && !ups.slice(at('WHERE'), i).includes('IN'))) return 'الشرطين بيتربطوا بكلمة AND، مش بفاصلة.';
-    const open = words.filter(t => t.text === '(').length, close = words.filter(t => t.text === ')').length;
-    if (open !== close) return open > close ? 'فيه قوس ( مفتوح وماتقفلش.' : 'فيه قوس ) زيادة.';
-    const list = words.slice(1, at('FROM'));
-    if (list.some((t, i) => i && t.type === 'word' && list[i - 1].type === 'word' && !KEYWORDS.includes(t.up) && !KEYWORDS.includes(list[i - 1].up)))
-      return 'ناقص فاصلة , بين أسماء الأعمدة.';
-    if (/incomplete input/.test(raw)) return `الـ query وقفت في النص بعد ${words.at(-1).text}. كمّلها.`;
-    m = /near "([^"]*)"/.exec(raw);
-    return m ? `فيه حاجة مش مظبوطة عند «${m[1]}». بص عليها وعلى اللي قبلها على طول.` : 'فيه حاجة مش مظبوطة في الكتابة. راجعها كلمة كلمة.';
-  },
-
   /* ---------- مقارنة إجابة اللاعب بالحل ---------- */
   check(stage, rawSql) {
     const sql = normalize(rawSql);
-    let result;
-    try { result = this.run(sql); }
-    catch (error) {
+    this.task = stage;                                       // explain.js بيبص عليها عشان الشرح يبقى أدق
+    try {
+      if (stage.change && wordsOf(sql).some(w => WRITES.includes(w.up))) return this.checkChange(stage, sql);
+      if (stage.change) {                                    // SELECT عادية في مرحلة تعديل: نعرضها بس
+        const result = this.run(sql);
+        return { ok: false, result, say: whyWrong(stage, this.describe(sql, result, result), [], result) };
+      }
+      return this.checkQuery(stage, sql);
+    } catch (error) {
       if (!(error instanceof PlayerError)) throw error;
       return { ok: false, say: error.say, raw: error.raw };
     }
+  },
 
-    const target = this.run(stage.solution);
+  checkQuery(stage, sql) {
+    const result = this.run(sql), target = this.run(stage.solution);
     const q = this.describe(sql, result, target);
     const missing = stage.need.filter(name => q.find(name) < 0);
 
     if (!missing.length && this.sameRows(stage, q, result, target)) {
-      if (stage.must && !stage.must.word.test(q.code)) return { ok: false, result, say: stage.must.say };
-      return { ok: true, result, pickColumn: stage.pick ? q.find(stage.pick.column) : -1, say: '', note: this.note(sql) };
+      const notYet = mustSay(stage, q) || (stage.only && result.columns.length > stage.need.length
+        ? L('السطور صح، بس فيه أعمدة زيادة. هات المطلوب بس.', 'The rows are right, but there are extra columns. Show only what was asked.') : '');
+      if (notYet) return { ok: false, result, say: notYet };
+      return { ok: true, result, pickColumn: stage.pick ? q.find(stage.pick.column) : -1, note: dialectNote(sql) };
     }
-    return { ok: false, result, say: this.whyWrong(stage, q, missing, target) };
+    return { ok: false, result, say: whyWrong(stage, q, missing, target) };
   },
 
-  /* معلومات عن محاولة اللاعب، بنستخدمها في اختيار الرد المناسب */
+  /* مراحل التعديل: بنشغّل أوامر اللاعب على نسخة، والحل على نسخة تانية، ونقارن الجدولين */
+  checkChange(stage, sql) {
+    guard(sql, true);
+    const mine = this.build(this.stageNumber), right = this.build(this.stageNumber);
+    const value = (db, text) => db.exec(text)[0]?.values[0][0];
+    const probe = db => { try { return JSON.stringify(db.exec(stage.change)); } catch { return 'failed'; } };
+    try {
+      const before = value(mine, 'SELECT total_changes()'), old = this.city(mine);
+      try { mine.exec(boundRecursion(sql)); }
+      catch (error) { const raw = String(error.message || error); throw new PlayerError(explainError(raw, sql), raw); }
+
+      const q = { ...this.describe(sql, { columns: [], rows: [] }, { columns: [], rows: [] }), changed: value(mine, 'SELECT total_changes()') - before };
+      try { mine.exec('ROLLBACK'); q.open = true; } catch { q.open = false; }        // لو نجحت، يبقى فيه معاملة ماتقفلتش
+      right.exec(stage.solution);
+
+      let result = null;
+      try { result = this.run(stage.show, mine); } catch { /* الـ View مش موجودة أو اسمها غلط */ }
+      const now = this.city(mine), city = JSON.stringify(old) === JSON.stringify(now) ? null : { before: old, after: now };
+      let same = probe(mine) === probe(right);
+      if (same && stage.also) {                                                       // تجربة في السر: هل الحل شغال لو البيانات اتغيرت؟
+        mine.exec(stage.also); right.exec(stage.also);
+        same = probe(mine) === probe(right);
+        try { q.afterRows = mine.exec(stage.change)[0]?.values.length || 0; } catch { q.afterRows = 0; }
+      }
+      q.probeFailed = probe(mine) === 'failed';
+      const notYet = same ? mustSay(stage, q) : whyWrong(stage, q, [], null);
+      if (!notYet) this.open(this.case, this.stageNumber, true);
+      return { ok: !notYet, result, city, say: notYet, note: '', pickColumn: -1 };
+    } finally { mine.close(); right.close(); }
+  },
+
+  /* المباني زي ما هي في القاعدة، عشان scene.js يرسمها */
+  city(db = this.db) {
+    if (!this.case.tables.buildings?.columns.floors) return null;
+    return (db.exec('SELECT name, x, floors FROM buildings')[0]?.values || []).map(([name, x, floors]) => ({ name, x, floors }));
+  },
+
+  /* معلومات عن محاولة اللاعب. ملفات القضايا بتستخدمها في اختيار الرد المناسب (خانة wrong) */
   describe(sql, result, target) {
-    const words = tokenize(sql).filter(t => t.type !== 'space' && t.type !== 'comment');
+    const words = wordsOf(sql), code = codeOf(words);
     const clean = s => s.replace(/\s/g, '').toUpperCase();
     const real = this.columnNames().map(clean);
 
@@ -244,63 +210,36 @@ const Engine = {
     const find = name => {
       const byName = result.columns.findIndex(c => clean(c) === clean(name));
       if (byName >= 0 || !result.rows.length) return byName;
-      const t = target.columns.findIndex(c => clean(c) === clean(name));
-      const allowed = new Set(target.rows.map(row => row[t]));
-      return result.columns.findIndex((c, i) => !real.includes(clean(c)) && result.rows.every(row => allowed.has(row[i])));
+      const at = target.columns.findIndex(c => clean(c) === clean(name));
+      const allowed = new Set(target.rows.map(row => plainValue(row[at])));
+      return result.columns.findIndex((c, i) => !real.includes(clean(c)) && result.rows.every(row => allowed.has(plainValue(row[i]))));
     };
     return {
-      words, find,
-      rows: result.rows.length,
+      words, code, find,
+      has: text => new RegExp(`\\b${text}\\b`).test(code),
       shows: name => find(name) >= 0,
-      code: words.filter(t => t.type !== 'string').map(t => t.up).join(' '),
-      strings: words.filter(t => t.type === 'string').map(t => t.text.slice(1, -1)),
-      tables: Object.keys(this.tables).filter(t => words.some(w => w.text.toLowerCase() === t))
+      rows: result.rows.length,
+      more: result.more,
+      value: result.rows.length === 1 && result.columns.length === 1 ? result.rows[0][0] : undefined,
+      strings: words.filter(w => w.type === 'string').map(w => w.text.slice(1, -1)),
+      tables: Object.keys(this.tables).filter(name => words.some(w => w.text.toLowerCase() === name))
     };
   },
 
   sameRows(stage, q, result, target) {
-    const pick = (r, indexes) => r.rows.map(row => JSON.stringify(indexes.map(i => row[i])));
-    const mine = pick(result, stage.need.map(q.find));
-    const right = pick(target, stage.need.map(name => target.columns.indexOf(name)));
+    const project = (r, indexes) => r.rows.map(row => JSON.stringify(indexes.map(i => plainValue(row[i]))));
+    const column = name => target.columns.indexOf(name);
+    const mine = project(result, stage.need.map(q.find)), right = project(target, stage.need.map(column));
+
+    /* لو المرحلة ترتيب، أول كام سطر بـ LIMIT إجابة صح برضه. إلا لو الحل نفسه فيه LIMIT */
+    const limited = stage.ordered && q.has('LIMIT') && !/LIMIT/.test(stage.solution) && mine.length > 0;
+    if (limited ? mine.length > right.length : mine.length !== right.length) return false;
     if (stage.ordered) {
-      /* LIMIT مسموحة: أول كام سطر من الترتيب الصح إجابة صح */
-      const limited = /\bLIMIT\b/.test(q.code) && mine.length > 0;
-      return (limited ? mine.length <= right.length : mine.length === right.length) && mine.every((row, i) => row === right[i]);
+      const order = project(result, stage.ordered.map(q.find)), expected = project(target, stage.ordered.map(column));
+      if (!order.every((value, i) => value === expected[i])) return false;
     }
-    return mine.length === right.length && mine.sort().every((row, i) => row === right.sort()[i]);
-  },
-
-  whyWrong(stage, q, missing, target) {
-    /* 1) الجدول غلط من الأساس */
-    if (stage.uses.length === 1 && !q.tables.includes(stage.uses[0]))
-      return `إنت بتسأل جدول ${q.tables[0] || 'تاني'}، والمطلوب في جدول ${stage.uses[0]}.`;
-    /* 2) ولا سطر: غالبًا القيمة مكتوبة غلط */
-    if (q.rows === 0) {
-      const odd = q.strings.find(s => !this.values.includes(s));
-      const guess = odd !== undefined && closest(odd.trim().replace(/[\s-]+/g, '_'), this.values);
-      if (guess) return `مفيش ولا سطر. كتبت '${odd}' والقيمة الصح '${guess}'، بنفس الحروف بالظبط.`;
-      return 'الـ query سليمة، بس مفيش ولا سطر ماشي مع الشروط. راجع القيم اللي في WHERE.';
-    }
-    /* 3) فاصلة ناقصة: SELECT name job معناها عمود واحد اسمه job */
-    const from = q.words.findIndex(t => t.up === 'FROM'), list = q.words.slice(1, from), columns = this.columnNames();
-    if (list.some((t, i) => i && columns.includes(t.text.toLowerCase()) && (list[i - 1].text === ')' || columns.includes(list[i - 1].text.toLowerCase()))))
-      return 'ناقص فاصلة , بين أسماء الأعمدة.';
-    /* 4) الردود الخاصة بالمرحلة، وبعدها ردود عامة */
-    const special = stage.wrong(q);
-    if (special) return special;
-    if (q.rows > target.rows.length) return `رجعلك ${rowsText(q.rows)}، والمطلوب ${rowsText(target.rows.length)}. محتاج تصفّي أكتر.`;
-    if (q.rows < target.rows.length) return `رجعلك ${rowsText(q.rows)}، والمطلوب ${rowsText(target.rows.length)}. فيه شرط زيادة.`;
-    if (missing.length) return `قربت. ناقص يظهر: ${missing.join(' و ')}.`;
-    return 'قربت، بس النتيجة لسه مش هي. اقرا المطلوب تاني وقارنه باللي كتبته.';
-  },
-
-  /* حاجات بتشتغل هنا ومش هتشتغل في SQL Server */
-  note(sql) {
-    const words = tokenize(sql);
-    if (words.some(t => t.type === 'string' && t.text[0] === '"')) return "كتبت النص بين \"\". هنا مشيت، بس في SQL Server لازم '' .";
-    if (/==/.test(sql)) return 'كتبت ==. هنا مشيت، بس في SQL Server علامة = واحدة بس.';
-    return '';
+    if (limited) return mine.every(row => right.includes(row));
+    mine.sort(); right.sort();
+    return mine.every((row, i) => row === right[i]);
   }
 };
-
-if (typeof module !== 'undefined') module.exports = { Engine, PlayerError, normalize, tokenize, closest, count, rowsText, KEYWORDS, FUNCTIONS };

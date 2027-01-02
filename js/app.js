@@ -1,37 +1,33 @@
 /* app.js
-   الواجهة: بتربط القضية (case.js) بالمحرك (engine.js) وبالصفحة (index.html).
+   الواجهة: بتربط القضايا (js/cases) بالمحرك (engine.js) وبالصفحة (index.html).
+   فيها 3 شاشات: القضايا، واللعب، والنهاية                                       */
 
-   رحلة كل مرحلة فيها 3 خطوات:
-     write  اللاعب بيكتب الـ query
-     pick   النتيجة طلعت صح، وبيدوس على السطر اللي فيه الدليل
-     solved الدليل اتسجل، ومستنيين المرحلة اللي بعدها                      */
+/* ---------- 1) الكلام ---------- */
 
-/* ---------- 1) أدوات صغيرة ---------- */
+/* كلمات الكود جوه الكلام بتاخد خط الكود. وفي العربي لازم تتعزل كمان، وإلا COUNT(*) هتظهر معكوسة */
+const CODE = {
+  ar: /(?:'[\w% -]*'|[A-Za-z_]\w*(?:\.\w+)*(?:\((?:\*|\w*)?\))?)(?:\s+(?:'[\w% -]*'|[A-Za-z_]\w*(?:\.\w+)*(?:\((?:\*|\w*)?\))?|\*|\d+))*/g,
+  en: /'[\w% -]+'|\b[A-Za-z]\w*\((?:\*|[\w., ]*)\)|\b[a-z]\w+\.[a-z]\w+(?: = [\w.]+\w)?|\b[A-Za-z]+_\w+\b|\b(?!SQL\b)[A-Z][A-Z]+(?: [A-Z][A-Z]+)*\b/g
+};
+const codeText = word => el('bdi', { dir: 'ltr', className: 'en', textContent: word });
 
-const $ = id => document.getElementById(id);
-
-/* بتعمل عنصر HTML. مثال: el('p', { className: 'small' }, 'كلام') */
-function el(tag, props = {}, ...kids) {
-  const node = Object.assign(document.createElement(tag), props);
-  node.append(...kids);
-  return node;
-}
-
-/* الإنجليزي جوه الكلام العربي لازم يتعزل، وإلا COUNT(*) هتظهر معكوسة */
-const ENGLISH = /(?:'[\w -]*'|[A-Za-z_]\w*(?:\.\w+)*(?:\(\*?\))?)(?:\s+(?:'[\w -]*'|[A-Za-z_]\w*(?:\.\w+)*(?:\(\*?\))?|\*|\d+))*/g;
 function plain(text) {
   const nodes = [];
   let last = 0;
-  for (const m of text.matchAll(ENGLISH)) {
-    nodes.push(text.slice(last, m.index), el('bdi', { dir: 'ltr', className: 'en', textContent: m[0] }));
+  for (const m of text.matchAll(CODE[lang])) {
+    nodes.push(text.slice(last, m.index), codeText(m[0]));
     last = m.index + m[0].length;
   }
   return [...nodes, text.slice(last)];
 }
 
-/* الكلام اللي بين `العلامتين` بيتحول لزرار، ولو دُست عليه بيتكتب في المحرر */
-function rich(text) {
-  return text.split('`').flatMap((part, i) => i % 2 ? [codeButton(part)] : plain(part));
+/* الكلام اللي بين `العلامتين` بيتحول لزرار، ولو دُست عليه بيتكتب في المحرر.
+   والنقطة أو الفاصلة اللي بعده بتفضل لازقة فيه، عشان ماتنزلش على سطر لوحدها */
+function rich(text, make = codeButton) {
+  const parts = text.split('`'), stop = part => /^[.,:?!،؛؟)»”]*/.exec(part || '')[0];
+  return parts.flatMap((part, i) => i % 2
+    ? [el('span', { className: 'keep' }, make(part), stop(parts[i + 1]))]
+    : plain(i ? part.slice(stop(part).length) : part));
 }
 function codeButton(word) {
   return el('button', { type: 'button', className: 'code', textContent: word, onclick(event) {
@@ -40,60 +36,91 @@ function codeButton(word) {
     setTimeout(target => target.classList.remove('sent'), 450, event.currentTarget);
   } });
 }
+const line = text => el('p', {}, ...plain(text));
 
-/* كود متلوّن. نفس الدالة بتلوّن المحرر والأمثلة */
-function colored(sql) {
-  return tokenize(sql).flatMap(t => {
-    const span = (text, className) => el('span', { className, textContent: text });
-    if (t.type === 'string' && t.text.includes('____'))          // فراغ جوه علامات التنصيص: '____'
-      return t.text.split(/(____)/).filter(Boolean).map(part => span(part, part === '____' ? 'blank' : 's'));
-    return [span(t.text, colorOf(t))];
-  });
-}
-function colorOf(token) {
-  if (token.type === 'word') {
-    if (/^_+$/.test(token.text)) return 'blank';
-    if (KEYWORDS.includes(token.up)) return 'k';
-    if (FUNCTIONS.includes(token.up)) return 'f';
-    return token.text.toLowerCase() in CASE.tables ? 't' : '';
-  }
-  return { string: 's', number: 'n', comment: 'c' }[token.type] || '';
+/* بندق وجنبه كلامه. mood: idle أو think أو happy أو oops */
+function bondok(mood, ...content) {
+  const face = el('div', { innerHTML: BONDOK });
+  face.dataset.mood = mood;
+  return el('div', { className: 'says' }, face, el('div', {}, ...content));
 }
 
-/* ---------- 2) حالة اللعبة، وبتتحفظ في المتصفح ---------- */
-
-const STORE = 'who-stole-the-sun';
-const LAST = CASE.stages.length;      // بعد آخر مرحلة بييجي اللعب الحر
-
-const newGame = () => ({ version: 1, stage: 0, step: 'write', drafts: [], answers: [], hints: CASE.stages.map(() => 0), tries: 0, finished: false });
-let game = load();
-
-function load() {
-  try {
-    const saved = JSON.parse(localStorage.getItem(STORE));
-    if (saved && saved.version === 1) return saved;
-  } catch { /* الحفظ مقفول في المتصفح ده: نبدأ لعبة جديدة */ }
-  return newGame();
+/* بتغيّر لغة الصفحة كلها. أي عنصر عليه data-t بياخد كلامه من text.js */
+function speak(language) {
+  lang = game.lang = language;
+  Object.assign(document.documentElement, { lang, dir: lang === 'en' ? 'ltr' : 'rtl' });
+  document.title = t('siteTitle');
+  for (const node of document.querySelectorAll('[data-t]')) node.textContent = t(node.dataset.t);
+  for (const node of document.querySelectorAll('[data-label]')) node.setAttribute('aria-label', t(node.dataset.label));
 }
-function save() {
-  try { localStorage.setItem(STORE, JSON.stringify(game)); } catch { /* اللعبة شغالة من غير حفظ */ }
+function switchLanguage() {
+  speak(lang === 'en' ? 'ar' : 'en');
+  save();
+  try { history.replaceState(history.state, '', location.pathname + (lang === 'en' ? '?lang=en' : '')); } catch { /* الصفحة مفتوحة من ملف */ }
+  if (view === 'intro') renderCover();
+  if (view === 'play') openTask();
+  if (view === 'ending') renderEnding();
 }
 
-const isFree = () => game.stage >= LAST;
-const stage = () => CASE.stages[game.stage];
-const started = () => game.stage > 0 || game.tries > 0 || Boolean(game.drafts[0]);
+/* ---------- 2) التنقل بين الشاشات ---------- */
 
-/* ---------- 3) التنقل بين الشاشات ---------- */
+let view = 'intro', away = false;     // away: إحنا جوه قضية، وزرار الرجوع بتاع الموبايل المفروض يرجّعنا للقضايا
 
-function show(view) {
-  for (const id of ['intro', 'play', 'ending']) $(id).hidden = id !== view;
-  if (view === 'intro') {
-    $('start').textContent = playLabel($('start'));
-    $('again').hidden = !started();
-  }
+function show(name) {
+  view = name;
+  for (const id of ['intro', 'play', 'ending']) $(id).hidden = id !== name;
+  if (name === 'intro') renderCover();
   scrollTo(0, 0);
 }
-const playLabel = button => button.id === 'free' ? 'كمّل في قاعدة البيانات' : started() ? 'كمّل التحقيق' : 'ابدأ التحقيق';
+function go(name) {
+  if (!away) try { history.pushState(null, ''); away = true; } catch { /* من غير زرار الرجوع */ }
+  show(name);
+}
+const leave = () => away ? history.back() : show('intro');
+addEventListener('popstate', () => { away = false; show('intro'); });
+
+/* ---------- 3) شاشة القضايا ---------- */
+
+let drawn = null;                     // القضية المرسومة دلوقتي
+
+/* ألوان القضية ورسمتها. day معناها إنها اتحلت */
+function dress() {
+  const html = document.documentElement;
+  html.dataset.case = game.current;
+  html.classList.toggle('day', my().finished);
+  if (drawn !== game.current) for (const id of ['intro', 'play', 'end']) City.draw($('scene-' + id), id, game.current);
+  drawn = game.current;
+  City.progress(solved());
+  document.querySelector('meta[name=theme-color]').content = getComputedStyle(html).getPropertyValue('--sky1').trim();
+}
+
+function levelButton(c) {
+  const done = solved(c.id), name = say(c.level);
+  const button = el('button', { type: 'button', className: my(c.id).finished ? 'done' : '', onclick: () => choose(c.id) }, el('span', { textContent: name }), el('i'));
+  button.style.setProperty('--part', done / c.stages.length);
+  button.setAttribute('aria-pressed', c.id === game.current);
+  button.setAttribute('aria-label', `${name}: ${L(`${done} من ${c.stages.length} مراحل`, `${done} of ${c.stages.length} stages`)}`);
+  return button;
+}
+function choose(id) {
+  game.current = id;
+  save();
+  renderCover();
+}
+
+function renderCover() {
+  const c = current(), now = my(), started = now.stage > 0 || now.tries > 0 || now.drafts.some(Boolean);
+  const drillsDone = now.drills.filter(Boolean).length;
+  dress();
+  $('levels').replaceChildren(...CASES.map(levelButton));
+  $('case-title').textContent = say(c.title);
+  $('case-intro').replaceChildren(...c.intro.map(text => el('p', {}, ...rich(say(text), codeText))));
+  $('teaches').replaceChildren(el('span', { textContent: t('teaches') }), ...c.teaches.map(codeText));
+  $('start').textContent = now.finished ? t('ending') : started ? t('resume') : t('start');
+  $('drills').textContent = t('drills') + (drillsDone ? ` ${drillsDone}/${c.drills.length}` : '');
+  $('again').textContent = t('again');
+  $('again').hidden = !started && !drillsDone;
+}
 
 /* قاعدة البيانات حجمها حوالي نص ميجا، فبتحمّل في الخلفية واللاعب بيقرا الغلاف */
 let engineReady = null;
@@ -104,53 +131,52 @@ function loadEngine() {
   engineReady.catch(() => { engineReady = null; });      // المحاولة الجاية هتحمّل من الأول
 }
 
-async function openPlay(event) {
-  const button = event.currentTarget;
-  const slow = setTimeout(() => { button.textContent = 'بنجهّز قاعدة البيانات…'; }, 300);
+async function openPlay(button, newMode) {
+  const label = button.textContent, slow = setTimeout(() => { button.textContent = t('loading'); }, 300);
   button.disabled = true;
   try {
     if (!engineReady) loadEngine();
     await engineReady;
   } catch {
-    button.textContent = 'قاعدة البيانات ماحمّلتش. جرّب تاني';
+    button.textContent = t('loadFailed');
     return;
   } finally {
     clearTimeout(slow);
     button.disabled = false;
   }
-  button.textContent = playLabel(button);
-  openStage();
-  City.light(cluesFound());
-  show('play');
+  button.textContent = label;
+  mode = newMode;
+  if (inDrills() && my().drills[my().drill]) my().drill = nextDrill() ?? my().drill;
+  openTask();
+  go('play');
 }
 
-function openStage() {
-  Engine.open(CASE, isFree() ? LAST : game.stage + 1);
-  $('title').textContent = isFree() ? 'القاعدة كلها معاك' : stage().title;
-  $('progress').replaceChildren(...CASE.stages.map((_, i) => el('i', { className: i < cluesFound() ? 'on' : '' })));
-  $('progress').setAttribute('aria-label', isFree() ? 'كل المراحل خلصت' : `المرحلة ${game.stage + 1} من ${LAST}`);
-  $('goal').replaceChildren(el('b', { textContent: isFree() ? 'لعب حر: ' : 'المطلوب: ' }), ...rich(isFree() ? 'اسأل قاعدة البيانات أي سؤال.' : stage().goal));
+/* ---------- 4) ملف القضية: المهمة، والجداول، والدفتر ---------- */
+
+/* بتفتح المرحلة أو التحدي الحالي */
+function openTask() {
+  const now = task(), n = inDrills() ? total() + 1 : my().stage + 1;
+  Engine.open(current(), n, !inDrills() && my().step === 'solved');
+
+  const marks = inDrills() ? current().drills.map((_, i) => my().drills[i]) : current().stages.map((_, i) => i < solved());
+  $('title').textContent = inDrills() ? t('drills') : say(now.title);
+  $('progress').replaceChildren(...marks.map((on, i) => el('i', { className: (on ? 'on' : '') + (i === place() ? ' now' : '') })));
+  $('progress').setAttribute('aria-label', inDrills() ? L(`التحدي ${n - total() + my().drill} من ${marks.length}`, `Challenge ${my().drill + 1} of ${marks.length}`) : L(`المرحلة ${n} من ${total()}`, `Stage ${n} of ${total()}`));
+  $('goal').replaceChildren(el('b', { textContent: t('task') }), ...rich(say(now.goal)));
 
   renderMission(); renderTables(); renderNotes(); renderKeys(); renderHint();
   openTab('mission');
-
-  $('sql').value = game.drafts[game.stage] || '';
-  caret = $('sql').value.length;
-  paint();
+  setEditor(drafts()[place()] ?? now.starter ?? '');
   $('reply').hidden = true;
   showResult(null);
 
   /* لو اللاعب رجع بعد ما قفل الصفحة، نرجّعه لنفس اللحظة */
-  if (!isFree() && game.step !== 'write') {
-    const checked = Engine.check(stage(), game.answers[game.stage]);
-    if (game.step === 'pick') askToPick(checked);
-    else { showResult(checked.result, checked.pickColumn); showSolved(); }
+  if (!inDrills() && my().step !== 'write') {
+    const checked = Engine.check(now, my().answers[my().stage]);
+    if (my().step === 'pick') askToPick(checked);
+    else { showResult(checked); showSolved(checked); }
   }
 }
-
-const cluesFound = () => isFree() ? LAST : game.stage + (game.step === 'solved' ? 1 : 0);
-
-/* ---------- 4) ملف القضية: المهمة، والجداول، والدفتر ---------- */
 
 function openTab(name) {
   for (const id of ['mission', 'tables', 'notes']) {
@@ -160,213 +186,142 @@ function openTab(name) {
   if (name === 'notes') $('clues').classList.remove('new');
 }
 
-/* بندق وجنبه كلامه. mood: idle أو think أو happy أو oops */
-function bondok(mood, ...content) {
-  const face = el('div', { innerHTML: BONDOK });
-  face.dataset.mood = mood;
-  return el('div', { className: 'says' }, face, el('div', {}, ...content));
+function renderMission() {
+  const now = task(), hints = hintsOf(now).slice(0, hintsUsed()[place()] || 0).map(hintCard);
+  if (inDrills()) return $('mission').replaceChildren(bondok('idle', line(t('drillsIntro'))), drillGrid(), ...hints);
+  $('mission').replaceChildren(
+    bondok('idle', el('p', {}, ...rich(say(now.story)))),
+    el('div', { className: 'lesson' },
+      el('p', {}, ...rich(say(now.lesson))),
+      el('pre', { className: 'sample' }, ...colored(now.example.sql)),
+      el('small', { textContent: t('example') + say(now.example.says) })),
+    ...hints);
 }
 
-function renderMission() {
-  if (isFree()) {
-    $('mission').replaceChildren(
-      bondok('happy', el('p', {}, 'القضية خلصت والجداول كلها مفتوحة. لو عايز تتمرن، جرّب تجاوب على دول:')),
-      ...CASE.ending.ideas.map(idea => el('div', { className: 'lesson' }, el('p', { textContent: idea.say }), el('small', {}, ...plain(idea.tip)))));
-    return;
-  }
-  const s = stage();
-  $('mission').replaceChildren(
-    bondok('idle', el('p', {}, ...rich(s.story))),
-    el('div', { className: 'lesson' },
-      el('p', {}, ...rich(s.lesson)),
-      el('pre', { className: 'sample' }, ...colored(s.example.sql)),
-      el('small', { textContent: 'مثال: ' + s.example.says })),
-    ...hintsOf(s).slice(0, game.hints[game.stage]).map(hintCard));
+/* 8 مربعات، واحد لكل تحدي */
+function drillGrid() {
+  return el('div', { className: 'numbers-grid' }, ...current().drills.map((_, i) => {
+    const button = el('button', { type: 'button', textContent: i + 1, className: my().drills[i] ? 'done' : '', onclick: () => openDrill(i) });
+    button.setAttribute('aria-pressed', i === my().drill);
+    button.setAttribute('aria-label', L(`التحدي ${i + 1}${my().drills[i] ? '، محلول' : ''}`, `Challenge ${i + 1}${my().drills[i] ? ', solved' : ''}`));
+    return button;
+  }));
+}
+function openDrill(i) {
+  my().drill = i;
+  save();
+  openTask();
+  $('goal').scrollIntoView({ block: matchMedia('(max-width: 899px)').matches ? 'start' : 'nearest', behavior: 'smooth' });
+}
+function nextDrill() {
+  const { drills } = current(), from = my().drill;
+  return drills.map((_, i) => (from + 1 + i) % drills.length).find(i => !my().drills[i]);
 }
 
 function renderTables() {
-  $('tables').replaceChildren(...Object.entries(CASE.tables).map(([name, table]) => {
-    if (!(name in Engine.tables)) return el('p', { className: 'locked', textContent: `جدول مقفول. هيتفتح في المرحلة ${table.stage}.` });
-    return el('details', { className: 'table', open: !isFree() && stage().uses.includes(name) },
-      el('summary', {}, el('bdi', { className: 'en', textContent: name }), el('small', { textContent: table.about })),
-      ...Object.entries(table.columns).map(([column, meaning]) => el('div', {}, codeButton(column), el('small', { textContent: meaning }))));
+  $('tables').replaceChildren(...Object.entries(current().tables).map(([name, table]) => {
+    if (!(name in Engine.tables)) return el('p', { className: 'locked', textContent: table.stage > total()
+      ? L('جدول مقفول. بيتفتح في التحديات السريعة.', 'Locked table. It opens in the quick challenges.')
+      : L(`جدول مقفول. هيتفتح في المرحلة ${table.stage}.`, `Locked table. It opens in stage ${table.stage}.`) });
+    return el('details', { className: 'table', open: task().uses.includes(name) },
+      el('summary', {}, codeText(name), el('small', { textContent: say(table.about) })),
+      ...Object.entries(table.columns).map(([column, meaning]) => el('div', {}, codeButton(column), el('small', { textContent: say(meaning) }))));
   }));
 }
 
-function clueCard(clue) {
+function clueCard(clue, withValues) {
   return el('div', { className: 'clue' },
-    el('h3', { textContent: clue.title }),
-    el('p', {}, ...plain(clue.text)),
-    ...(clue.values.length ? [el('div', { className: 'values' }, ...clue.values.map(codeButton))] : []));
+    el('h3', { textContent: say(clue.title) }), line(say(clue.text)),
+    ...(withValues && clue.values.length ? [el('div', { className: 'values' }, ...clue.values.map(codeButton))] : []));
 }
 
 function renderNotes() {
-  const found = CASE.stages.slice(0, cluesFound()).map(s => s.clue);
+  const found = current().stages.slice(0, solved()).map(s => s.clue);
   $('clues').textContent = found.length;
-  $('notes').replaceChildren(...(found.length
-    ? found.map(clueCard)
-    : [el('p', { textContent: 'الدفتر لسه فاضي. كل مرحلة تحلها بتسجل فيه دليل.' })]));
+  $('notes').replaceChildren(...(found.length ? found.map(clue => clueCard(clue, true)) : [el('p', { textContent: t('emptyNotebook') })]));
 }
 
-/* ---------- 5) المحرر ---------- */
-
-let caret = 0;                        // مكان الكتابة، حتى لو الكيبورد مقفول
-const typing = () => document.activeElement === $('sql');
-
-/* بيرسم الكود الملوّن تحت الـ textarea الشفاف */
-function paint() {
-  const text = $('sql').value, cursor = () => el('i', { className: 'cursor' });
-  const nodes = [];
-  let position = 0;
-  for (const span of colored(text)) {
-    const at = caret - position, length = span.textContent.length;
-    if (at === 0) nodes.push(cursor());
-    if (at > 0 && at < length) {
-      const rest = span.cloneNode();
-      rest.textContent = span.textContent.slice(at);
-      span.textContent = span.textContent.slice(0, at);
-      nodes.push(span, cursor(), rest);
-    } else nodes.push(span);
-    position += length;
-  }
-  if (caret >= position) nodes.push(cursor());
-  $('paint').replaceChildren(...nodes, ' ');
-}
-
-function edited() {
-  if (typing()) caret = $('sql').selectionStart;
-  game.drafts[game.stage] = $('sql').value;
-  save();
-  paint();
-}
-
-/* بتبدّل حتة من النص، وبتحافظ على Ctrl+Z لو اللاعب بيكتب بالكيبورد */
-function replaceText(start, end, text, newCaret = start + text.length) {
-  const box = $('sql');
-  if (typing()) {
-    box.setSelectionRange(start, end);
-    if (!document.execCommand(text ? 'insertText' : 'delete', false, text)) box.setRangeText(text, start, end);
-    box.setSelectionRange(newCaret, newCaret);
-  } else box.setRangeText(text, start, end);
-  caret = newCaret;
-  edited();
-}
-
-/* بتكتب كلمة من الزراير، وبتظبط المسافات لوحدها */
-function insert(word) {
-  const box = $('sql'), text = box.value;
-  let start = typing() ? box.selectionStart : caret, end = typing() ? box.selectionEnd : caret;
-
-  const blank = text.indexOf('____');
-  if (blank >= 0 && start === end) { start = blank; end = blank + 4; }
-
-  const before = text.slice(0, start), after = text.slice(end);
-  const insideQuotes = (before.match(/'/g) || []).length % 2 === 1;
-  if (insideQuotes) return replaceText(start, end, word.replace(/'/g, ''));
-
-  const glue = /^[,;.)]/.test(word) || !before || /[\s(.]$/.test(before);
-  const tail = after && !/^[\s,;.)]/.test(after) ? ' ' : '';
-  const piece = (glue ? '' : ' ') + word;
-  replaceText(start, end, piece + tail, start + piece.length - (word === "''" ? 1 : 0));
-}
-
-/* بتمسح آخر كلمة قبل مكان الكتابة */
-function erase() {
-  const box = $('sql'), text = box.value;
-  const at = typing() ? box.selectionStart : caret, stop = typing() ? box.selectionEnd : caret;
-  if (stop > at) return replaceText(at, stop, '');
-  if (text[at - 1] === "'" && text[at] === "'") return replaceText(at - 1, at + 1, '');
-  const parts = tokenize(text.slice(0, at));
-  while (parts.at(-1)?.type === 'space') parts.pop();
-  parts.pop();
-  while (parts.at(-1)?.type === 'space') parts.pop();
-  replaceText(parts.map(t => t.text).join('').length, at, '');
-}
-
-/* زراير الكلمات: عشان تكتب من الموبايل من غير كيبورد */
-const BASICS = ['SELECT', '*', ',', 'FROM'];
-
-function renderKeys() {
-  const fresh = isFree() ? [] : stage().words;
-  const learned = CASE.stages.slice(0, game.stage).flatMap(s => s.words);
-  const words = [...new Set([...BASICS, ...fresh, ...learned])];
-  const names = isFree() ? Object.keys(CASE.tables) : stage().uses;
-  const columns = [...new Set(names.flatMap(name => Object.keys(CASE.tables[name].columns)))].filter(c => c !== 'id');
-  const key = (word, className = '') => el('button', { type: 'button', textContent: word, className, onclick: () => insert(word) });
-
-  $('keys-words').replaceChildren(...words.map(w => key(w, fresh.includes(w) && !BASICS.includes(w) ? 'new' : '')));
-  $('keys-data').replaceChildren(...names.map(w => key(w)), ...columns.map(w => key(w)), ...(isFree() ? [] : stage().values.map(w => key(w, 'value'))));
-}
-
-/* ---------- 6) التشغيل والردود ---------- */
+/* ---------- 5) التشغيل والردود ---------- */
 
 function reply(mood, content, ...extra) {
   $('reply').replaceChildren(bondok(mood, ...content), ...extra);
   $('reply').hidden = false;
 }
-const line = text => el('p', {}, ...plain(text));
+
+/* في مراحل التعديل: صورة المدينة بعد الأمر بتاع اللاعب */
+const cityPicture = city => city ? [el('figure', { className: 'small-city', innerHTML: City.small(city.after, city.before) }, el('figcaption', { textContent: t('cityNow') }))] : [];
 
 /* على الموبايل: لو فيه نتيجة تتشاف، الرد بيطلع لأول الشاشة والجدول يبان تحته.
    ولو فيه غلطة، بنتحرك أقل حاجة عشان المحرر يفضل قدام اللاعب */
-function scrollToReply(showResult = false) {
+function scrollToReply(resultMatters = false) {
   const phone = matchMedia('(max-width: 899px)').matches;
-  $('reply').scrollIntoView({ block: showResult && phone ? 'start' : 'nearest', behavior: 'smooth' });
+  $('reply').scrollIntoView({ block: resultMatters && phone ? 'start' : 'nearest', behavior: 'smooth' });
 }
 
 function run() {
-  const sql = $('sql').value;
+  const sql = $('sql').value, now = my();
   if (typing() && matchMedia('(pointer: coarse)').matches) $('sql').blur();   // نقفل كيبورد الموبايل عشان النتيجة تبان
+  if (!inDrills() && now.step === 'solved') return explore(sql);
 
-  if (isFree() || game.step === 'solved') return explore(sql);
+  const checked = Engine.check(task(), sql);
+  if (!inDrills() && (checked.result || checked.raw)) now.tries++;
+  now.misses = checked.ok ? 0 : now.misses + 1;
 
-  const checked = Engine.check(stage(), sql);
-  if (checked.result || checked.raw) game.tries++;
-
-  if (checked.ok) {
-    game.answers[game.stage] = sql;
-    game.step = 'pick';
+  if (checked.ok && inDrills()) drillSolved(checked);
+  else if (checked.ok) {
+    now.answers[now.stage] = sql;
+    now.step = 'pick';
     save();
-    if (stage().pick) askToPick(checked);
-    else { showResult(checked.result); solve(); }
+    if (task().pick) askToPick(checked);
+    else { showResult(checked); solve(checked); }
   } else {
-    game.step = 'write';
+    if (!inDrills()) now.step = 'write';
     save();
-    showResult(checked.result);
-    reply(checked.result ? 'think' : 'oops', [line(checked.say), ...(checked.raw ? [el('p', { className: 'raw', textContent: 'SQLite: ' + checked.raw })] : [])]);
+    showResult(checked);
+    renderHint();
+    reply(checked.result ? 'think' : 'oops', [line(checked.say),
+      ...(checked.raw ? [el('p', { className: 'raw', textContent: 'SQLite: ' + checked.raw })] : []),
+      ...(now.misses % 3 === 0 ? [line(t('stuck'))] : [])], ...cityPicture(checked.city));
   }
-  scrollToReply(checked.ok);
+  scrollToReply(checked.ok || Boolean(checked.city));
 }
 
-/* تشغيل من غير تصحيح: بعد ما المرحلة تتحل، وفي اللعب الحر */
+/* تشغيل من غير تصحيح، بعد ما المرحلة تتحل */
 function explore(sql) {
-  const next = isFree() ? [] : [el('div', { className: 'buttons' }, nextButton())];
+  const next = el('div', { className: 'buttons' }, nextButton());
+  const changing = task().change && wordsOf(normalize(sql)).some(w => WRITES.includes(w.up));
   try {
-    const result = Engine.run(sql);
-    showResult(result);
-    reply('happy', [line(result.rows.length ? `رجعلك ${rowsText(result.rows.length)}.` : 'الـ query سليمة، بس مفيش ولا سطر ماشي مع الشروط.')], ...next);
+    const result = changing ? null : Engine.run(sql);
+    if (result) showResult({ result });
+    reply('happy', [line(changing ? t('alreadyDone') : result.rows.length ? L(`رجعلك ${rowsText(result.rows.length)}.`, `You got ${rowsText(result.rows.length)}.`) : t('noMatch'))], next);
   } catch (error) {
     if (!(error instanceof PlayerError)) throw error;
     showResult(null);
-    reply('oops', [line(error.say)], ...next);
+    reply('oops', [line(error.say)], next);
   }
   scrollToReply(Boolean($('result').firstChild));
 }
 
-/* جدول النتيجة. لو اللاعب مطلوب منه يختار، كل سطر بيبقى زرار */
+const isAnswer = (pick, value) => Array.isArray(pick.answer) && typeof pick.answer[0] === 'string' ? value === say(pick.answer) : [pick.answer].flat().includes(value);
+
+/* جدول النتيجة. ولو اللاعب مطلوب منه يختار، كل سطر بيبقى زرار */
 const FIRST_ROWS = 12;
 
-function showResult(result, pickColumn = -1) {
-  if (!result) return $('result').replaceChildren();
-  const picking = pickColumn >= 0 && game.step === 'pick';
+function showResult(checked) {
+  const { result, pickColumn = -1 } = checked || {};
+  $('result').replaceChildren();
+  if (!result) return;
+
+  const picking = pickColumn >= 0 && my().step === 'pick';
   const direction = value => /[\u0600-\u06FF]/.test(value) ? 'rtl' : 'ltr';
-  const cell = value => el('td', { textContent: value === null ? 'NULL' : value, dir: direction(value) });
+  const cell = value => el('td', { textContent: value === null ? 'NULL' : value, className: value === null ? 'null' : '', dir: direction(value) });
   const row = values => {
     const tr = el('tr', {}, ...values.map(cell));
     if (picking) {
       Object.assign(tr, { tabIndex: 0, onclick: () => pickRow(tr, values[pickColumn]) });
       tr.setAttribute('role', 'button');
       tr.onkeydown = event => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); tr.click(); } };
-    } else if (pickColumn >= 0 && values[pickColumn] === stage().pick.answer) tr.className = 'yes';
+    } else if (pickColumn >= 0 && isAnswer(task().pick, values[pickColumn])) tr.className = 'yes';
     return tr;
   };
 
@@ -375,74 +330,72 @@ function showResult(result, pickColumn = -1) {
   if (result.rows.length) sheet.querySelectorAll('th').forEach((th, i) => { th.dir = direction(result.rows[0][i]); });
   const hidden = result.rows.length - FIRST_ROWS;
   if (hidden > 0) {
-    sheet.append(el('button', { type: 'button', className: 'more', dir: 'rtl', textContent: `اعرض الباقي (${hidden})`, onclick(event) {
+    sheet.append(el('button', { type: 'button', className: 'more', dir: 'auto', textContent: L(`اعرض الباقي (${hidden})`, `Show the rest (${hidden})`), onclick(event) {
       body.append(...result.rows.slice(FIRST_ROWS).map(row));
       event.currentTarget.remove();
     } }));
   }
-  const note = el('p', { className: 'count', textContent: result.more ? `أول ${MAX_ROWS} سطر بس` : result.rows.length ? rowsText(result.rows.length) : 'مفيش سطور' });
-  $('result').replaceChildren(sheet, note);
-  if (sheet.scrollWidth > sheet.clientWidth + 1) note.append('. الجدول عريض: اسحبه بالجنب عشان تشوف باقي الأعمدة');
+  const note = el('p', { className: 'count', textContent: result.more ? L(`أول ${MAX_ROWS} سطر بس`, `Only the first ${MAX_ROWS} rows`) : result.rows.length ? rowsText(result.rows.length) : t('noRows') });
+  $('result').append(sheet, note);
+  if (sheet.scrollWidth > sheet.clientWidth + 1) note.append(t('wide'));
 }
 
 function askToPick(checked) {
-  const { ask, show: old } = stage().pick;
-  showResult(checked.result, checked.pickColumn);
-  reply('happy', [el('p', {}, el('strong', { textContent: 'النتيجة صح. ' }), ...plain(ask)), ...(checked.note ? [line(checked.note)] : [])], ...oldClue(old));
+  const { pick } = task();
+  showResult(checked);
+  reply('happy', [el('p', {}, el('strong', { textContent: t('right') }), ...plain(say(pick.ask))), ...(checked.note ? [line(checked.note)] : [])], ...oldClue(pick));
 }
 
 /* دليل قديم بيظهر مع السؤال، عشان اللاعب مايطلعش للدفتر وينزل تاني */
-const oldClue = index => index === undefined ? [] : [clueCard({ ...CASE.stages[index].clue, values: [] })];
+const oldClue = pick => pick.show === undefined ? [] : [clueCard(current().stages[pick.show].clue)];
 
 function pickRow(row, value) {
-  if (game.step !== 'pick') return;
-  const { answer, wrong } = stage().pick;
-  if (value === answer) { row.className = 'yes'; return solve(); }
+  if (my().step !== 'pick') return;
+  const { pick } = task();
+  if (isAnswer(pick, value)) { row.className = 'yes'; return solve(); }
   row.className = 'no';
-  reply('oops', [line(wrong[value] || wrong.other)], ...oldClue(stage().pick.show));
+  const [, ar, en] = pick.wrong.find(([match]) => match === '*' || (Array.isArray(match) ? say(match) : match) === value);
+  reply('oops', [line(L(ar, en))], ...oldClue(pick));
   scrollToReply();
 }
 
-/* ---------- 7) الدليل اتلقى ---------- */
+/* ---------- 6) الدليل اتلقى ---------- */
 
-function solve() {
-  game.step = 'solved';
+function solve(checked) {
+  my().step = 'solved';
   save();
   renderNotes();
   $('clues').classList.add('new');
   document.querySelector('#result .pick')?.classList.remove('pick');
-  showSolved();
+  showSolved(checked);
   scrollToReply(true);
 }
 
 function nextButton() {
-  const next = CASE.stages[game.stage + 1];
-  return el('button', { type: 'button', className: 'go', textContent: next ? `المرحلة اللي بعدها: ${next.title}` : 'رجّع الشمس مكانها', onclick: nextStage });
+  const next = current().stages[my().stage + 1];
+  return el('button', { type: 'button', className: 'go', textContent: next ? t('nextStage') + say(next.title) : say(task().next), onclick: nextStage });
 }
 
-function showSolved() {
-  const s = stage();
-  reply('happy', [el('p', {}, el('strong', { textContent: s.clue.cheer || 'دليل جديد اتسجل في الدفتر.' }))],
-    clueCard({ ...s.clue, values: [] }),
-    el('div', { className: 'learned' },
-      line(s.learned.replace(/`/g, '')),
-      el('dl', {}, el('dt', {}, 'في ', ...plain('SQL Server')), el('dd', {}, ...plain(s.server)))),
-    el('div', { className: 'buttons' }, nextButton()));
+/* اللي اتعلمه من المرحلة، وشكله في SQL Server */
+const learned = s => el('div', { className: 'learned' }, line(say(s.learned)), el('dl', {}, el('dt', { textContent: t('sqlServer') }), el('dd', {}, ...plain(say(s.server)))));
+
+function showSolved(checked) {
+  const s = task();
+  reply('happy', [el('p', {}, el('strong', { textContent: s.clue.cheer ? say(s.clue.cheer) : t('newClue') }))],
+    ...cityPicture(checked?.city), clueCard(s.clue), learned(s), el('div', { className: 'buttons' }, nextButton()));
 }
 
 function nextStage() {
-  const lit = stage().light;
-  game.stage++;
-  game.step = 'write';
-  if (isFree()) return finish();
+  const before = my().stage, text = task().news;
+  Object.assign(my(), { stage: before + 1, step: 'write', misses: 0 });
+  if (my().stage >= total()) return finish();
   save();
-  const before = game.stage - 1;
-  openStage();
+  openTask();
   scrollTo(0, 0);
 
-  /* النور بيرجع قدام عين اللاعب، مش وهو بيقرا تحت */
-  City.light(before);
-  setTimeout(() => { City.light(game.stage); news('النور رجع ' + (lit.startsWith('ال') ? 'لل' + lit.slice(2) : 'ل' + lit)); }, 500);
+  /* المدينة بتتغير قدام عين اللاعب، مش وهو بيقرا تحت */
+  City.progress(before);
+  setTimeout(() => { City.progress(solved()); news(say(text)); }, 500);
 }
 
 let newsTimer;
@@ -453,124 +406,120 @@ function news(text) {
   newsTimer = setTimeout(() => $('news').classList.remove('show'), 4000);
 }
 
-/* ---------- 8) التلميحات ---------- */
+function drillSolved(checked) {
+  my().drills[my().drill] = true;
+  save();
+  const next = nextDrill();
+  showResult(checked);
+  renderMission();
+  $('progress').children[my().drill].classList.add('on');
+  reply('happy', [el('p', {}, el('strong', { textContent: t(next === undefined ? 'allDrills' : 'drillRight') })), ...(checked.note ? [line(checked.note)] : [])],
+    el('div', { className: 'buttons' }, el('button', { type: 'button', className: 'go', textContent: t(next === undefined ? 'backToCases' : 'nextDrill'), onclick: () => next === undefined ? leave() : openDrill(next) })));
+}
 
-const hintsOf = s => [...s.hints, { say: 'ده الحل كامل. اقراه كلمة كلمة قبل ما تشغّله:', sql: s.solution }];
+/* ---------- 7) التلميحات ---------- */
+
+const hintsOf = now => [...(now.hints || [{ say: now.hint }]), { say: TEXT.solution, sql: now.solution }];
 
 function hintCard(hint) {
-  return el('div', { className: 'lesson hint' }, el('p', {}, ...plain(hint.say)),
+  return el('div', { className: 'lesson hint' }, line(say(hint.say)),
     ...(hint.sql ? [el('pre', { className: 'sample' }, ...colored(hint.sql)),
-      el('button', { type: 'button', textContent: 'حطه في المحرر', onclick: () => {
+      el('button', { type: 'button', textContent: t('putInEditor'), onclick: () => {
         $('sql').blur();
         replaceText(0, $('sql').value.length, hint.sql, hint.sql.includes('____') ? hint.sql.indexOf('____') : hint.sql.length);
         $('goal').scrollIntoView({ block: 'nearest', behavior: 'smooth' });
       } })] : []));
 }
 
+/* اسم الزرار بيقول التلميح الجاي هيبقى إيه */
 function renderHint() {
-  $('hint').hidden = isFree();
-  if (isFree()) return;
-  const used = game.hints[game.stage];
-  $('hint').textContent = ['تلميح', 'تلميح تاني', 'ورّيني الحل', 'الحل تاني'][used];
+  const used = hintsUsed()[place()] || 0, steps = TEXT.hintSteps.filter((_, i) => i !== 1 || !inDrills());
+  $('hint').textContent = say(steps[used]);
+  $('hint').classList.toggle('nudge', my().misses >= 3);
 }
 
 function giveHint() {
-  const list = hintsOf(stage()), used = game.hints[game.stage];
-  if (used < list.length) game.hints[game.stage]++;
+  const list = hintsOf(task()), used = hintsUsed()[place()] || 0;
+  hintsUsed()[place()] = Math.min(used + 1, list.length);
+  my().misses = 0;
   save();
-  const hint = list[Math.min(used, list.length - 1)];
-  $('reply').replaceChildren(bondok('think', ...hintCard(hint).childNodes));
-  $('reply').hidden = false;
+  const [text, ...code] = hintCard(list[Math.min(used, list.length - 1)]).childNodes;
+  reply('think', [text], ...code);
   renderHint(); renderMission();
   scrollToReply();
 }
 
-/* ---------- 9) النهاية ---------- */
-
-/* الليل والنهار: class واحدة بتغيّر كل الألوان اللي في style.css */
-function setDay(on) {
-  document.documentElement.classList.toggle('day', on);
-  document.querySelector('meta[name=theme-color]').content = on ? '#2fa9bd' : '#1c0a18';
-}
+/* ---------- 8) النهاية ---------- */
 
 function finish() {
-  game.finished = true;
+  const html = document.documentElement;
+  my().finished = true;
   save();
   renderEnding();
   show('ending');
-  City.light(LAST - 1);
-  setTimeout(() => { setDay(true); City.light(LAST); }, 700);   // الشروق
+  City.progress(total() - 1);
+  setTimeout(() => {                                      // الشروق، أو الغروب، أو القمر
+    html.classList.add('rising');
+    dress();
+    setTimeout(() => html.classList.remove('rising'), 2000);
+  }, 700);
 }
 
 function score() {
-  const hints = game.hints.reduce((sum, n) => sum + n, 0);
+  const hints = my().hints.reduce((sum, n) => sum + (n || 0), 0), { tries } = my();
   return {
-    rank: CASE.ending.ranks.find(r => hints <= r.hints).name,
-    stats: `حليتها في ${count(game.tries, 'محاولة واحدة', 'محاولتين', 'محاولات', 'محاولة')}، ` + (hints ? `واستخدمت ${count(hints, 'تلميح واحد', 'تلميحين', 'تلميحات', 'تلميح')}.` : 'ومن غير ولا تلميح.')
+    rank: say(TEXT.ranks.find(r => hints <= r.hints).name),
+    stats: L(`حليتها في ${triesText(tries)}، ${hints ? `واستخدمت ${hintsText(hints)}` : 'ومن غير ولا تلميح'}.`, `Solved in ${triesText(tries)}, ${hints ? `with ${hintsText(hints)}` : 'without a single hint'}.`)
   };
 }
 
 function renderEnding() {
-  const { rank, stats } = score();
-  $('end-title').textContent = CASE.ending.title;
-  $('end-text').replaceChildren(...CASE.ending.lines.map(line));
+  const { rank, stats } = score(), c = current(), next = CASES[CASES.indexOf(c) + 1];
+  $('end-title').textContent = say(c.ending.title);
+  $('end-text').replaceChildren(...c.ending.lines.map(text => line(say(text))));
   $('end-rank').textContent = rank;
   $('end-stats').textContent = stats;
+  $('next-case').hidden = !next;
+  if (next) $('next-case').textContent = t('nextCase') + say(next.title);
+  $('end-drills').classList.toggle('go', !next);
+  $('share').textContent = t('share');
 }
 
 async function share() {
-  const { rank, stats } = score();
-  const link = window.top === window ? '\n' + location.href.split('#')[0] : '';
-  const text = `حليت قضية «مين سرق الشمس؟» بالـ SQL.\nرتبتي: ${rank}. ${stats}${link}`;
-  try { await navigator.clipboard.writeText(text); $('share').textContent = 'اتنسخت'; }
-  catch { $('end-stats').textContent = text; $('share').textContent = 'انسخها من فوق'; }
-}
-
-function restart() {
-  game = newGame();
-  save();
-  setDay(false);
-  City.light(0);
-  show('intro');
+  const { rank, stats } = score(), c = current();
+  const link = window.top === window && location.protocol.startsWith('http') ? '\n' + new URL(lang === 'en' ? 'en' : '.', location.href) : '';
+  const text = L(`حليت قضية «${say(c.title)}» بالـ SQL، مستوى ${say(c.level)}.\nرتبتي: ${rank}. ${stats}${link}`, `I solved “${say(c.title)}” with SQL, ${say(c.level)} level.\nMy rank: ${rank}. ${stats}${link}`);
+  try { await navigator.clipboard.writeText(text); $('share').textContent = t('shared'); }
+  catch { $('end-stats').textContent = text; $('share').textContent = t('copyByHand'); }
 }
 
 /* زرار بيمسح حاجة: أول دوسة بتسأل، والتانية بتنفّذ */
 function askFirst(button, action) {
-  const label = button.textContent;
-  let sure = false;
-  const reset = () => { sure = false; button.textContent = label; };
+  let timer = null;
   button.onclick = () => {
-    if (sure) { reset(); return action(); }
-    sure = true;
-    button.textContent = 'متأكد؟ تقدمك هيتمسح';
-    setTimeout(reset, 4000);
+    clearTimeout(timer);
+    if (button.classList.toggle('sure')) {
+      button.textContent = t('sure');
+      timer = setTimeout(() => { button.classList.remove('sure'); button.textContent = t('again'); }, 4000);
+    } else action();
   };
 }
 
-/* ---------- 10) البداية ---------- */
+/* ---------- 9) البداية ---------- */
 
-for (const id of ['intro', 'play', 'end']) City.draw($('scene-' + id), id);
-
-$('start').onclick = openPlay;
-$('home').onclick = () => show(game.finished ? 'ending' : 'intro');
-askFirst($('again'), restart);
-askFirst($('replay'), restart);
-$('free').onclick = openPlay;
+$('start').onclick = () => { if (!my().finished) return openPlay($('start'), 'story'); renderEnding(); go('ending'); };
+$('drills').onclick = () => openPlay($('drills'), 'drills');
+$('end-drills').onclick = () => openPlay($('end-drills'), 'drills');
+$('next-case').onclick = () => { game.current = CASES[CASES.indexOf(current()) + 1].id; save(); leave(); };
+$('home').onclick = $('end-home').onclick = leave;
+askFirst($('again'), () => { game.cases[game.current] = newCase(); save(); renderCover(); });
+for (const button of document.querySelectorAll('.language')) button.onclick = switchLanguage;
 $('share').onclick = share;
 $('run').onclick = run;
 $('hint').onclick = giveHint;
-$('erase').onclick = erase;
+$('sql').addEventListener('keydown', event => { if (event.key === 'Enter' && (event.ctrlKey || event.metaKey)) { event.preventDefault(); run(); } });
 for (const id of ['mission', 'tables', 'notes']) $('tab-' + id).onclick = () => openTab(id);
 
-$('sql').addEventListener('input', edited);
-$('sql').addEventListener('keydown', event => { if (event.key === 'Enter' && (event.ctrlKey || event.metaKey)) { event.preventDefault(); run(); } });
-for (const type of ['keyup', 'click', 'blur']) $('sql').addEventListener(type, () => { caret = $('sql').selectionStart; paint(); });
-
-/* الدوس على زراير الكتابة مايقفلش الكيبورد ومايفتحوش */
-for (const id of ['keys-words', 'keys-data', 'erase']) $(id).addEventListener('pointerdown', event => event.preventDefault());
-
-setDay(game.finished);
-if (game.finished) { renderEnding(); City.light(LAST); show('ending'); }
-else { City.light(cluesFound()); show('intro'); }
-
+speak(new URLSearchParams(location.search).get('lang') === 'en' ? 'en' : game.lang || 'ar');
+show('intro');
 loadEngine();

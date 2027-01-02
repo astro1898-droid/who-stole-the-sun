@@ -2,13 +2,20 @@
 
 # مين سرق الشمس؟
 
-![غلاف اللعبة: القاهرة 2190 والبرج من غير شمسه](cover.png)
+![غلاف اللعبة: 4 قضايا، شمس ناقصة وساعة ناقصها حتة ونيل ميّته قليلة وبرج مرسوم بالطباشير](cover.png)
 
-لعبة محقق بالمصري بتتلعب بـ SQL حقيقي. القاهرة سنة 2190، والشمس الصناعية اللي منوّرة المدينة اتسرقت. مفيش كاميرات ولا بصمات، بس فيه قاعدة بيانات، وإنت اللي هتسألها.
+لعبة محقق بتتلعب بـ SQL حقيقي، بالعربي وبالإنجليزي. القاهرة سنة 2190، وكل مرة حاجة كبيرة بتختفي من المدينة. مفيش كاميرات ولا بصمات، بس فيه قاعدة بيانات، وإنت اللي هتسألها.
 
 **العبها دلوقتي: [who-stole-the-sun.vercel.app](https://who-stole-the-sun.vercel.app)**
 
-كل مرحلة بتعلّمك حاجة واحدة: `SELECT` ثم `WHERE` ثم `ORDER BY` ثم `GROUP BY` ثم `JOIN`. ولو غلطت، اللعبة بتشرحلك الغلطة بالمصري وتقولك الفرق بينها وبين SQL Server.
+| المستوى | القضية | بتتعلم |
+|---|---|---|
+| سهل | مين سرق الشمس؟ | `SELECT`، `WHERE`، `AND`، `ORDER BY`، `COUNT`، `GROUP BY`، `JOIN` |
+| متوسط | مين سرق الساعة 5؟ | `DISTINCT`، `BETWEEN`، `CASE`، `LIKE`، `HAVING`، subquery، `LEFT JOIN` |
+| متقدم | مين شرب النيل؟ | `LAG`، `WITH`، التواريخ، `PARTITION BY`، `SUM() OVER`، `ROW_NUMBER`، `RANK` |
+| خبير | مين مسح البرج؟ | `EXCEPT`، `UPDATE`، `DELETE`، `WITH RECURSIVE`، `EXISTS`، `CREATE VIEW`، `BEGIN / COMMIT` |
+
+كل مستوى فيه 8 مراحل و8 تحديات سريعة، منها أسئلة إنترفيو. في مستوى الخبير المدينة نفسها مرسومة من جدول: لو نسيت `WHERE` هتشوف المباني كلها بتتغير قدامك. ولو غلطت في أي حتة، اللعبة بتشرحلك الغلطة وتقولك الفرق بين اللي كتبته وبين SQL Server.
 
 ## شغّلها عندك
 
@@ -22,22 +29,25 @@ SQLite نفسها متحوّلة لـ WebAssembly وبتشتغل جوه المت
 
 | الملف | فيه إيه |
 |---|---|
-| `js/case.js` | القضية: الجداول، والمراحل، والكلام كله |
-| `js/engine.js` | المحرك: تشغيل الـ query، والمقارنة، وشرح الأخطاء |
-| `js/app.js` | الواجهة: المحرر، والدفتر، والتنقل، وحفظ التقدم |
-| `js/scene.js` | رسم المدينة بالكود |
-| `css/style.css` | الألوان والشكل، ومعاها تحويل الليل لنهار |
-| `tests/check-case.js` | 191 فحص على القضية والمحرك |
+| `js/cases/` | القضايا الأربعة: الجداول والمراحل والكلام كله. وجواه `README` بيشرح شكل الملف |
+| `js/text.js` | اللغة، وكلام الواجهة بالعربي والإنجليزي |
+| `js/engine.js` | المحرك: تشغيل الـ query ومقارنة النتيجة |
+| `js/explain.js` | المدرّس: بيشرح كل غلطة |
+| `js/state.js` | تقدم اللاعب، وبيتحفظ في المتصفح بتاعه |
+| `js/editor.js` | المحرر الملوّن وزراير الكلمات |
+| `js/app.js` | الشاشات: القضايا، واللعب، والنهاية |
+| `js/scene.js` | الرسومات، وكلها متولّدة من الكود |
+| `css/scenes.css` | ألوان كل قضية قبل الحل وبعده، والحركة |
+| `css/style.css` | شكل الصفحة |
+| `tests/` | أكتر من 3600 فحص، منهم 300 غلطة شائعة متجرّبة |
 
-## قضية جديدة
+## بعد أي تعديل
 
-غيّر `js/case.js` بس، وبعدها اتأكد إن الأدلة سليمة (محتاج Node):
+اتأكد إن كل حاجة سليمة (محتاج Node):
 
 ```
-node tests/check-case.js
+node tests/check-cases.js
 ```
-
-الفحوص مكتوبة على القضية دي، فلو غيّرت القصة غيّر معاها الأرقام اللي في الجزء الأول من الملف.
 
 ## النشر على Vercel
 
@@ -50,6 +60,14 @@ node tests/check-case.js
 
 ---
 
-**[Who stole the sun?](https://who-stole-the-sun.vercel.app)** is an SQL detective game in Egyptian Arabic. Players solve a theft in Cairo, 2190, by writing real queries against SQLite running in the browser (WebAssembly). Vanilla JavaScript, no framework, no backend, no build step. Answers are checked by comparing result sets, and more than 80 common mistakes get a plain-language explanation.
+## Who stole the sun?
+
+![Game cover: four cases in Cairo, 2190](cover-en.png)
+
+An SQL detective game in English and Egyptian Arabic. **[Play it in English](https://who-stole-the-sun.vercel.app/en)**
+
+Four cases in Cairo, 2190, from your first `SELECT` to window functions, recursion and transactions. Each level has 8 stages and 8 quick challenges. Players write real queries against SQLite running in the browser (WebAssembly). In the expert level the city is drawn from a table, so an `UPDATE` without `WHERE` flattens every building on screen.
+
+Vanilla JavaScript, with no framework, no backend and no build step. Answers are checked by comparing result sets, so any correct query passes, and mistakes get a plain-language explanation. `node tests/check-cases.js` runs more than 3,600 checks over the cases, the answers and both languages.
 
 Uses [sql.js](https://github.com/sql-js/sql.js) (MIT, license in `vendor/`) and the Changa, IBM Plex Sans Arabic and IBM Plex Mono fonts from Google Fonts.

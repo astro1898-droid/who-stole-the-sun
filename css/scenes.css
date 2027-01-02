@@ -1,0 +1,207 @@
+/* scenes.css
+   1) ألوان كل قضية، قبل الحل وبعده   2) الرسومات نفسها والحركة
+   كل قضية ليها لون: <html data-case="nile">. ولما تتحل الصفحة بتاخد class اسمه day    */
+
+/* ---------- 1) الألوان ---------- */
+
+/* الشمس: ليل نبيتي، وبعد الحل صباح تركواز */
+:root, [data-case=sun] {
+  color-scheme: dark;
+  --bg: #1f0a19;     --panel: #321329;    --raise: #471f3b;   --line: #6a3a58;     --editor: #190613;
+  --ink: #ffeee4;    --soft: #dfbcc7;     --accent: #ffb347;  --on-accent: #2b0a14; --code: #8ce6d8;
+  --key: #ffb347;    --function: #ff9fb2; --text: #8ce6d8;    --number: #ffd9a8;
+
+  --sky1: #1c0a18;   --sky2: #4a1230;     --sky3: #b23a48;    --on-sky: #ffeee4;
+  --far: #6d2140;    --far-lit: #8b3550;  --mid: #3a0f27;     --mid-lit: #561a37;  --near: #1f0715;
+  --tower: #c9707a;  --tower-line: #6d2140; --ring: #e9b9a6;  --win-off: #5b2540;  --win-on: #ffc45c;
+  --water1: #7a2540; --water2: #240917;   --shine: #e88a72;   --sail: #ffb59a;
+}
+.day, .day[data-case=sun] {
+  color-scheme: light;
+  --bg: #e4f6f2;     --panel: #ffffff;    --raise: #d2eee8;   --line: #9fcfc7;
+  --ink: #3a0f27;    --soft: #6d4458;     --accent: #ffa32e;  --on-accent: #2b0a14; --code: #0a6e69;
+
+  --sky1: #2fa9bd;   --sky2: #8fdcd6;     --sky3: #ffe2a8;    --on-sky: #3a0f27;
+  --far: #eaa877;    --far-lit: #ffcb97;  --mid: #c9604f;     --mid-lit: #f08d63;  --near: #5c1a35;
+  --tower: #fff0dc;  --tower-line: #e79a6b; --ring: #ff9f2e;  --win-off: #8d3444;  --win-on: #fff0c4;
+  --water1: #5cc9c9; --water2: #177f90;   --shine: #e9fbf4;   --sail: #ffffff;
+}
+
+/* الساعة: عصر من غير غروب، وبعد الحل الغروب بيرجع */
+[data-case=hour] {
+  --bg: #04201f;     --panel: #0b3534;    --raise: #124a48;   --line: #2f7570;     --editor: #021716;
+  --ink: #eafaf4;    --soft: #a9d3cb;     --accent: #ff9b71;  --on-accent: #2a0d06; --code: #ffdb8f;
+  --key: #ff9b71;    --function: #8fe0c8; --text: #ffdb8f;    --number: #f5c3dd;
+
+  --sky1: #03191b;   --sky2: #0c4a4b;     --sky3: #5fa08f;    --on-sky: #eafaf4;
+  --far: #11504f;    --far-lit: #1c6663;  --mid: #052829;     --mid-lit: #0e4443;  --near: #021415;
+  --tower: #c98a6c;  --tower-line: #9a5f48; --ring: #ffe3c2;  --win-off: #17514f;  --win-on: #ffcf7a;
+  --water1: #15605e; --water2: #03191b;   --shine: #7fd0bf;   --sail: #ffd9b8;
+}
+.day[data-case=hour] {
+  --bg: #fff0e8;     --panel: #ffffff;    --raise: #ffe0d1;   --line: #efb59a;
+  --ink: #3d1238;    --soft: #7a4660;     --accent: #ff9363;  --on-accent: #2a0d06; --code: #9c1f5a;
+
+  --sky1: #3c2168;   --sky2: #862a60;     --sky3: #ffb765;    --on-sky: #fff8ef;
+  --far: #94406a;    --far-lit: #b9557a;  --mid: #551f54;     --mid-lit: #843365;  --near: #280d30;
+  --tower: #ffcf9e;  --tower-line: #d98a68; --ring: #fff3df;  --win-off: #763561;  --win-on: #ffe7a3;
+  --water1: #e07a68; --water2: #55286a;   --shine: #ffe0b0;   --sail: #ffffff;
+}
+
+/* النيل: طين وتراب، وبعد الحل المية بترجع */
+[data-case=nile] {
+  --bg: #1e1408;     --panel: #33240f;    --raise: #4a3517;   --line: #78592a;     --editor: #150d04;
+  --ink: #fff3dc;    --soft: #dcc29a;     --accent: #5fd3e6;  --on-accent: #04222a; --code: #ffc56b;
+  --key: #5fd3e6;    --function: #ffc56b; --text: #b9e28c;    --number: #ffd9c2;
+
+  --sky1: #170f07;   --sky2: #54350f;     --sky3: #d08a3a;    --on-sky: #fff3dc;
+  --far: #7a5224;    --far-lit: #966a33;  --mid: #3a270f;     --mid-lit: #573b18;  --near: #120b04;
+  --tower: #e7d3ac;  --tower-line: #b0905c; --ring: #5fd3e6;  --win-off: #5d431f;  --win-on: #ffd27a;
+  --water1: #2f9fb5; --water2: #0d4a5c;   --shine: #bff1f7;   --sail: #fff0d2;
+  --mud: #7a5429;    --mud-dark: #5e3f1c; --cracks: #3d2710;  --wall: #93723f;     --wall-line: #604722;   --leaf: #4d5c22;  --trunk: #3a270f;
+}
+.day[data-case=nile] {
+  --bg: #e6f5fb;     --panel: #ffffff;    --raise: #cfeaf4;   --line: #93c9db;
+  --ink: #0b2b3a;    --soft: #3d6172;     --accent: #2fc0d6;  --on-accent: #04222a; --code: #08647a;
+
+  --sky1: #55b4e6;   --sky2: #a3dcf0;     --sky3: #fff0c2;    --on-sky: #0b2b3a;
+  --far: #e9b878;    --far-lit: #f9d49c;  --mid: #c47a45;     --mid-lit: #e59a5c;  --near: #1c4a36;
+  --tower: #fffaf0;  --tower-line: #c9ab78; --ring: #2fc0d6;  --win-off: #8d4f2c;  --win-on: #fff0c4;
+  --water1: #43bcd9; --water2: #1271a3;   --shine: #e9fbff;   --sail: #ffffff;
+  --wall: #e6c893;   --wall-line: #bd9960; --leaf: #2f8f4e;   --trunk: #8a5a2e;
+}
+
+/* البرج: ليل كحلي، وبعد الحل القمر بيطلع */
+[data-case=tower] {
+  --bg: #0d0f2b;     --panel: #1a1d45;    --raise: #282c63;   --line: #4c529a;     --editor: #080a20;
+  --ink: #eef0ff;    --soft: #b9bfe6;     --accent: #ffd84d;  --on-accent: #1f1a05; --code: #8fe3ff;
+  --key: #ffd84d;    --function: #ffa9c6; --text: #8fe3ff;    --number: #c9f2b0;
+
+  --sky1: #080a20;   --sky2: #1f2260;     --sky3: #6f66c4;    --on-sky: #eef0ff;
+  --far: #2e327c;    --far-lit: #3d4296;  --mid: #141847;     --mid-lit: #282d70;  --near: #070920;
+  --tower: #c9c2f5;  --tower-line: #5a55b0; --ring: #ffd84d;  --win-off: #2f3478;  --win-on: #ffd84d;
+  --water1: #3a3fa0; --water2: #0a0c28;   --shine: #a9a6ff;   --sail: #e8e4ff;     --cloud: #5a57b4;
+}
+.day[data-case=tower] {
+  --bg: #eceeff;     --panel: #ffffff;    --raise: #dcdffb;   --line: #b0b5ea;
+  --ink: #15183f;    --soft: #4d5288;     --accent: #ffcf33;  --on-accent: #1f1a05; --code: #4a2fb8;
+
+  --sky1: #12174c;   --sky2: #3d419f;     --sky3: #d9a6d8;    --on-sky: #fffbe6;
+  --far: #6668bf;    --far-lit: #8584d4;  --mid: #282c82;     --mid-lit: #4d50b5;  --near: #10133a;
+  --tower: #f6f1ff;  --tower-line: #a79be0; --ring: #ffcf33;  --win-off: #4549a2;  --win-on: #fff2b0;
+  --water1: #7c82de; --water2: #262a78;   --shine: #fff7d0;   --sail: #ffffff;
+}
+
+/* ---------- 2) الرسومات ---------- */
+
+/* تعريف المتغيرات دي كألوان وأرقام بجد، عشان تتحول بالتدريج مش مرة واحدة */
+@property --done { syntax: "<number>"; inherits: true; initial-value: 0; }
+@property --sky1 { syntax: "<color>"; inherits: true; initial-value: #1c0a18; }
+@property --sky2 { syntax: "<color>"; inherits: true; initial-value: #4a1230; }
+@property --sky3 { syntax: "<color>"; inherits: true; initial-value: #b23a48; }
+@property --far { syntax: "<color>"; inherits: true; initial-value: #6d2140; }
+@property --far-lit { syntax: "<color>"; inherits: true; initial-value: #8b3550; }
+@property --mid { syntax: "<color>"; inherits: true; initial-value: #3a0f27; }
+@property --mid-lit { syntax: "<color>"; inherits: true; initial-value: #561a37; }
+@property --near { syntax: "<color>"; inherits: true; initial-value: #1f0715; }
+@property --tower { syntax: "<color>"; inherits: true; initial-value: #c9707a; }
+@property --water1 { syntax: "<color>"; inherits: true; initial-value: #7a2540; }
+@property --water2 { syntax: "<color>"; inherits: true; initial-value: #240917; }
+@property --on-sky { syntax: "<color>"; inherits: true; initial-value: #ffeee4; }
+
+html { transition: --done 1.2s ease-in-out; }
+html.rising { transition: --done 1.2s, --sky1 1.6s, --sky2 1.6s, --sky3 1.6s, --far 1.6s, --far-lit 1.6s, --mid 1.6s, --mid-lit 1.6s, --near 1.6s, --tower 1.6s, --water1 1.6s, --water2 1.6s, --on-sky .8s; }
+
+.scene svg { display: block; width: 100%; height: 100%; }
+.stars { fill: #fff4e8; opacity: .75; }
+.far { fill: var(--far); }        .far-lit { fill: var(--far-lit); }
+.mid { fill: var(--mid); }        .mid-lit { fill: var(--mid-lit); }        .near { fill: var(--near); }
+.w { fill: var(--win-off); transition: fill .5s var(--t); }
+.w.on { fill: var(--win-on); }
+.tower-body { fill: var(--tower); }
+.tower-lines { fill: none; stroke: var(--tower-line); stroke-width: 2.4; }
+.tower-edge { stroke: var(--ring); stroke-width: 4; stroke-linecap: round; }
+.ring { fill: none; stroke: var(--ring); stroke-width: 9; }
+.halo { fill: #fff3c4; opacity: .28; }
+.water1 { stop-color: var(--water1); }   .water2 { stop-color: var(--water2); }
+.shine { fill: none; stroke: var(--shine); stroke-width: 3; stroke-linecap: round; opacity: .7; }
+.sail { fill: var(--sail); }   .glass { fill: #8ce6d8; }   .tail { fill: #ff6a5c; }
+
+/* الطباشير: أي حاجة ناقصة من المشهد بتترسم بيه، وبيختفي لما القضية تتحل */
+.chalk, .chalk-line, .chalk-tower { fill: none; stroke: #fff6ee; stroke-width: 4; stroke-linecap: round; stroke-dasharray: 9 7; }
+.chalk, .chalk-line, .chalk-tower, .beam, .stars, .clouds, .sun, .moon, .slice, .hippo, .grandma { transition: opacity 1.4s, transform 1.4s; }
+.day .chalk, .day .chalk-line, .day .chalk-tower, .day .beam { opacity: 0; }
+
+.taxi { animation: fly var(--s) var(--d) linear infinite; }
+@keyframes fly { from { transform: translate(-60px, var(--y)); } to { transform: translate(1660px, var(--y)); } }
+
+/* الشمس */
+.dome-lines { fill: none; stroke: #ffe3d6; stroke-width: 1.4; opacity: .17; }
+.beam1 { stop-color: #8ce6d8; stop-opacity: .75; }
+.beam2 { stop-color: #8ce6d8; stop-opacity: .12; }
+.sun-rays { stroke: #ff9f2e; stroke-width: 8; stroke-linecap: round; }
+.sun { opacity: 0; transform: scale(.2); }
+.day .sun { opacity: 1; transform: none; }
+.day[data-case=sun] .stars, .day[data-case=nile] .stars { opacity: 0; }
+
+/* الساعة: العقارب بتمشي من 4 لـ 5، وكل مرحلة بتزوّد 7 دقايق ونص */
+.hole { fill: var(--near); }      .rim { fill: none; stroke: var(--ring); stroke-width: 9; }
+.face { fill: #fff3df; }          .ticks { stroke: #b98d70; stroke-width: 2.5; }
+.numbers text, .five { font: 700 25px Changa, Tahoma, sans-serif; text-anchor: middle; fill: #3b1a16; }
+.five { fill: none; stroke: #fff6ee; stroke-width: 1.5; }
+.clock .chalk-line { stroke-width: 3; stroke-dasharray: 7 6; }
+.day .five { fill: #3b1a16; stroke: none; }
+.slice { fill: #ffb347; opacity: 0; transform: scale(.4); }
+.day .slice { opacity: 1; transform: none; }
+.hand, .pin { fill: #3b1a16; }
+.hour-hand { transform: rotate(calc(120deg + var(--done) * 3.75deg)); }
+.minute-hand { transform: rotate(calc(var(--done) * 45deg)); }
+.tower-shade { fill: var(--tower-line); opacity: .35; }
+.door { fill: var(--near); opacity: .8; }
+
+/* النيل: المية بتعلى، والمركب بتتعدل وهي طالعة معاها */
+.mud { fill: var(--mud); }        .mud-dark { fill: var(--mud-dark); }       .cracks { fill: none; stroke: var(--cracks); stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
+.wall { fill: var(--wall); }      .wall-lines { fill: none; stroke: var(--wall-line); stroke-width: 2; }
+.palm { fill: var(--leaf); }      .trunk { fill: none; stroke: var(--trunk); stroke-width: 7; stroke-linecap: round; }
+.bird { fill: none; stroke: var(--on-sky); stroke-width: 3; stroke-linecap: round; opacity: .7; }
+.level { transform: translateY(calc((8 - var(--done)) * 13px)); }
+.ship { transform: translate(var(--x), calc(330px + (8 - var(--done)) * 13px)) rotate(calc((8 - var(--done)) * var(--tilt))); }
+.hull { fill: #a8502f; }          .mast { stroke: #4a2413; stroke-width: 6; stroke-linecap: round; }
+.column { fill: var(--tower); }   .column-dark { fill: var(--tower-line); opacity: .45; }   .marks { stroke: #7d5a2c; stroke-width: 3; }
+.lamp { fill: var(--win-on); }
+.sneaker { fill: #ff7a5c; }       .sole { fill: #fff; }
+.hippo { opacity: 0; transform: translate(888px, 424px); }
+.day .hippo { opacity: 1; transform: translate(888px, 368px); }
+.hippo-skin { fill: #8d7f9c; }    .hippo-snout { fill: #b09fbd; }            .hippo-dark { fill: #2f2638; }
+
+/* البرج: القمر ورا السحاب لحد ما الشباك يتفتح */
+.moon { opacity: 0; transform: translateY(40px); }
+.day .moon { opacity: 1; transform: none; }
+.craters { fill: #f2d98c; }
+.clouds { fill: var(--cloud, #5a57b4); opacity: .6; }
+.day .clouds { opacity: 0; transform: translateX(-120px); }
+.pane { fill: var(--win-off); transition: fill 1.4s; }
+.day .pane { fill: #ffc45c; }
+.bars { fill: none; stroke: var(--near); stroke-width: 5; }
+.grandma { fill: var(--near); opacity: 0; }
+.day .grandma { opacity: 1; }
+
+/* الصورة الصغيرة اللي جنب النتيجة: اللي اتغيّر بلون، واللي اتمسح بالطباشير */
+.small-city .mid { fill: var(--line); }   .small-city .mid-lit { fill: var(--soft); opacity: .5; }
+.small-city .fresh, .small-city .fresh .tower-body { fill: var(--accent); opacity: 1; }
+.small-city .gone { fill: none; stroke: #fff6ee; stroke-width: 5; stroke-dasharray: 12 9; }
+
+/* بندق */
+.coat { fill: #d98f58; }      .coat-dark { fill: #a45d38; stroke: #a45d38; }
+.visor { fill: #260819; }     .led { fill: #8ce6d8; }      .muzzle { fill: #f8dcc0; }
+.collar { fill: #ffb347; }    .tag { fill: #ffe2ae; }      .tongue { fill: #ff8577; }
+.eyes, .tongue { display: none; }
+.eyes { fill: #8ce6d8; }
+.eyes path { fill: none; stroke: #8ce6d8; stroke-width: 4.5; stroke-linecap: round; }
+[data-mood=idle] .idle, [data-mood=think] .think, [data-mood=happy] .happy, [data-mood=oops] .oops,
+[data-mood=happy] .tongue { display: inline; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; }
+  .taxi { transform: translate(var(--x), var(--y)); }
+}
